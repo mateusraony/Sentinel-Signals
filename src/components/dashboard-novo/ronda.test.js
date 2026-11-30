@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   fraseDeEstado, posicaoNaFaixa, marcasDeHora, distribuirEmLinhas, montarFaixa, construirLinhas, ordenarPorUrgencia, ordenarLinhas,
   filtrarLinhas, resumoNumerico, textoDoResumo, partesDoResumo, operacaoPertoDoStop, distanciaAoStop, resultadoEmAberto, fraseDaMoeda,
+  cotacaoVigente, opsSemLinha, COTACAO_VELHA_MS,
   URGENCIA, JANELA, LIMIAR_PERTO_DO_STOP, fmtPct, fmtPctComSinal, fmtR, haQuanto, duracao, resumoDaFaixa, resumoDaAgenda, resumoDoDesempenho,
 } from './ronda';
 
@@ -335,5 +336,71 @@ describe('formatadores e detalhes', () => {
     expect(resumoDaAgenda([{ id: 'c', kind: 'CPI', startMs: AGORA + 44 * H }, { id: 'n', kind: 'NFP', startMs: AGORA - 72 * H }], AGORA)).toBe('Próximo: CPI em 1d 20h. Última divulgação: Payroll há 3 dias.');
     expect(resumoDoDesempenho([opBuy({ status: 'STOP_HIT' })], () => 'LOSS')).toMatch(/1 operação encerrada: 0 com ganho, 1 com perda/);
     expect(resumoDoDesempenho([], () => 'WIN')).toMatch(/Nenhuma operação encerrada/);
+  });
+});
+
+// Achados da revisão automática do PR #638 (Codex): a frase não pode afirmar "tudo em ordem" sem preço fresco
+// nem ignorar uma operação aberta cuja moeda foi desativada.
+describe('cotacaoVigente (preço só vale se for recente e sem erro)', () => {
+  const ok = (extra = {}) => ({ data: 100, isError: false, dataUpdatedAt: AGORA - 10_000, ...extra });
+  it('cotação recente e sem erro vale', () => {
+    expect(cotacaoVigente(ok(), AGORA)).toBe(100);
+  });
+  it('erro na última atualização invalida, mesmo com dado antigo em cache', () => {
+    expect(cotacaoVigente(ok({ isError: true }), AGORA)).toBeNull();
+  });
+  it('mais de 90 s sem atualizar invalida (a atualização seguinte falhou e o cache seguia entregando o preço velho)', () => {
+    expect(cotacaoVigente(ok({ dataUpdatedAt: AGORA - COTACAO_VELHA_MS - 1 }), AGORA)).toBeNull();
+    expect(cotacaoVigente(ok({ dataUpdatedAt: AGORA - COTACAO_VELHA_MS }), AGORA)).toBe(100);
+  });
+  it('sem dado, preço inválido ou consulta ausente: nulo', () => {
+    expect(cotacaoVigente(undefined, AGORA)).toBeNull();
+    expect(cotacaoVigente(ok({ data: null }), AGORA)).toBeNull();
+    expect(cotacaoVigente(ok({ data: 0 }), AGORA)).toBeNull();
+    expect(cotacaoVigente(ok({ data: 'abc' }), AGORA)).toBeNull();
+  });
+  it('preço velho some da frase: operação aberta sem cotação vigente não vira "tudo em ordem"', () => {
+    const preco = cotacaoVigente({ data: 103, isError: true, dataUpdatedAt: AGORA - 5 * 60_000 }, AGORA);
+    const r = fraseDeEstado({ monitoradas: 1, linhas: [{ op: opBuy(), perto: false, preco, simbolo: 'BTC' }] });
+    expect(r.texto).not.toMatch(/Tudo em ordem/);
+    expect(r.texto).toMatch(/Não consegui a cotação ao vivo de BTC/);
+  });
+});
+
+describe('opsSemLinha e a frase de estado (operação aberta em moeda desativada)', () => {
+  const ativosAtivos = [ativo('a2', 'ETHUSDT')];
+  it('devolve só as operações abertas cuja moeda não está na lista', () => {
+    const naLista = opBuy({ id: 'o2', asset_id: 'a2', symbol: 'ETHUSDT' });
+    const foraDaLista = opBuy({ id: 'o1', asset_id: 'a1', symbol: 'BTCUSDT' });
+    const encerrada = opBuy({ id: 'o3', asset_id: 'a9', symbol: 'SOLUSDT', status: 'STOP_HIT' });
+    const r = opsSemLinha({ opsAtivas: [naLista, foraDaLista, encerrada], ativos: ativosAtivos, precos: { BTCUSDT: 103 } });
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ simbolo: 'BTC', preco: 103, perto: false });
+  });
+  it('marca "perto do stop" também para a operação sem linha', () => {
+    const r = opsSemLinha({ opsAtivas: [opBuy()], ativos: ativosAtivos, precos: { BTCUSDT: 95.5 } });
+    expect(r[0].perto).toBe(true);
+  });
+  it('sem preço vigente, o preço da operação sem linha é nulo', () => {
+    expect(opsSemLinha({ opsAtivas: [opBuy()], ativos: ativosAtivos, precos: { BTCUSDT: null } })[0].preco).toBeNull();
+  });
+  it('a frase NÃO diz "Sem operação aberta" quando só existe operação em moeda desativada', () => {
+    const extras = opsSemLinha({ opsAtivas: [opBuy()], ativos: ativosAtivos, precos: { BTCUSDT: 103 } });
+    const r = fraseDeEstado({ monitoradas: 1, linhas: [{ op: null, fase: null, simbolo: 'ETH', preco: null }], opsExtras: extras });
+    expect(r.texto).not.toMatch(/Sem operação aberta/);
+    expect(r.texto).toMatch(/1 operação aberta/);
+    expect(r.texto).toMatch(/uma moeda desativada em Ativos/);
+  });
+  it('a frase avisa "perto do stop" mesmo quando a operação é de moeda desativada', () => {
+    const extras = opsSemLinha({ opsAtivas: [opBuy()], ativos: ativosAtivos, precos: { BTCUSDT: 95.5 } });
+    const r = fraseDeEstado({ monitoradas: 1, linhas: [{ op: null, fase: null, simbolo: 'ETH', preco: null }], opsExtras: extras });
+    expect(r.tom).toBe('atencao');
+    expect(r.texto).toMatch(/BTC está perto do stop/);
+  });
+  it('plural: mais de uma operação em moeda desativada', () => {
+    const extras = opsSemLinha({ opsAtivas: [opBuy(), opBuy({ id: 'o9', asset_id: 'a8', symbol: 'SOLUSDT' })], ativos: ativosAtivos, precos: { BTCUSDT: 103, SOLUSDT: 103 } });
+    const r = fraseDeEstado({ monitoradas: 1, linhas: [], opsExtras: extras });
+    expect(r.texto).toMatch(/2 operações abertas/);
+    expect(r.texto).toMatch(/2 delas são de moedas desativadas em Ativos/);
   });
 });

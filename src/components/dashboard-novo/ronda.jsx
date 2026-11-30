@@ -476,6 +476,40 @@ export function fraseDaMoeda(linha, agoraMs) {
   return { frase: `${simbolo} — sem aviso recente. O app segue vigiando.${avisoDados}`, tom: 'neutro' };
 }
 
+/* ───────────────────────────── cotação vigente e operações sem linha ───────────────────────────── */
+
+/** Mesma regra do `useLivePrice`: cotação com erro na última tentativa ou com mais de 90 s não vale como "preço de agora". */
+export const COTACAO_VELHA_MS = 90_000;
+
+/**
+ * Devolve o preço da consulta só se ele ainda vale: sem erro na última atualização e lido há no máximo 90 s.
+ * Sem isso o TanStack Query segue entregando a última cotação boa para sempre, e a tela afirmaria "tudo em ordem" sem preço fresco.
+ * @param {{ data?: any, isError?: boolean, dataUpdatedAt?: number } | undefined} consulta
+ * @param {number} agoraMs
+ */
+export function cotacaoVigente(consulta, agoraMs) {
+  if (!consulta || consulta.isError) return null;
+  const preco = usablePrice(consulta.data);
+  if (preco === null) return null;
+  const idade = consulta.dataUpdatedAt ? Math.max(0, agoraMs - consulta.dataUpdatedAt) : null;
+  return idade !== null && idade > COTACAO_VELHA_MS ? null : preco;
+}
+
+/**
+ * Operações abertas que NÃO têm linha na lista: a moeda foi desativada em Ativos (o desligar só muda `is_active`, a operação continua aberta).
+ * A frase do topo precisa contá-las, senão diria "Sem operação aberta" com uma posição aberta.
+ * @returns {{ simbolo: string, op: any, preco: number | null, perto: boolean }[]}
+ */
+export function opsSemLinha({ opsAtivas = [], ativos = [], precos = {} } = {}) {
+  const ids = new Set(ativos.map((a) => a.id));
+  return opsAtivas
+    .filter((o) => STATUS_ATIVOS.includes(o.status) && !ids.has(o.asset_id))
+    .map((op) => {
+      const preco = usablePrice(precos[op.symbol]);
+      return { simbolo: curto(op.symbol), op, preco, perto: operacaoPertoDoStop(op, preco) };
+    });
+}
+
 /* ───────────────────────────── frase de estado (topo da tela) ───────────────────────────── */
 
 const plural = (n, um, varios) => (n === 1 ? um : varios);
@@ -486,10 +520,11 @@ const plural = (n, um, varios) => (n === 1 ? um : varios);
  *  - monitoradas: quantas moedas.
  *  - linhas: as linhas já montadas (`construirLinhas`).
  *  - dadosAtrasados: quantas moedas estão com leitura atrasada/falha/sem leitura.
+ *  - opsExtras: operações abertas sem linha (moeda desativada em Ativos), de `opsSemLinha`; contam na frase e no "perto do stop".
  * Ordem de gravidade: erro > carregando > operação perto do stop > dados atrasados > operação sem cotação > tudo em ordem.
  * @returns {{ tom: 'carregando'|'erro'|'atencao'|'ok'|'calmo', texto: string }}
  */
-export function fraseDeEstado({ carregando = false, erro = false, monitoradas = 0, linhas = [], dadosAtrasados = 0 } = {}) {
+export function fraseDeEstado({ carregando = false, erro = false, monitoradas = 0, linhas = [], dadosAtrasados = 0, opsExtras = [] } = {}) {
   if (erro) {
     return { tom: 'erro', texto: 'Não consegui carregar os dados agora. Por isso não dá para dizer se algo exige atenção.' };
   }
@@ -499,7 +534,7 @@ export function fraseDeEstado({ carregando = false, erro = false, monitoradas = 
   if (monitoradas === 0) {
     return { tom: 'calmo', texto: 'Nenhuma moeda está sendo vigiada ainda. Adicione moedas em Ativos para o app começar a ronda.' };
   }
-  const ops = linhas.filter((l) => l.op);
+  const ops = [...linhas.filter((l) => l.op), ...opsExtras];
   const perto = ops.filter((l) => l.perto);
   const semCotacao = ops.filter((l) => l.preco === null);
   const esperando = linhas.filter((l) => !l.op && l.fase?.phase === SIGNAL_PHASE.WAITING).length;
@@ -528,7 +563,10 @@ export function fraseDeEstado({ carregando = false, erro = false, monitoradas = 
         texto: `${abertas}. Não consegui a cotação ao vivo de ${semCotacao.map((l) => l.simbolo).join(', ')}, então não dá para conferir o stop agora.`,
       };
     }
-    return { tom: 'ok', texto: `Tudo em ordem. ${abertas}, ${plural(ops.length, 'nenhuma exige', 'nenhuma exige')} ação sua.` };
+    const desativada = opsExtras.length > 0
+      ? ` ${opsExtras.length === 1 ? '1 delas é' : `${opsExtras.length} delas são`} de ${opsExtras.length === 1 ? 'uma moeda desativada' : 'moedas desativadas'} em Ativos.`
+      : '';
+    return { tom: 'ok', texto: `Tudo em ordem. ${abertas}, ${plural(ops.length, 'nenhuma exige', 'nenhuma exige')} ação sua.${desativada}` };
   }
   if (esperando > 0) {
     return {

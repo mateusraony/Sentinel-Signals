@@ -1,11 +1,11 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueries } from '@tanstack/react-query';
 import { backend } from '@/api/entities';
 import { fetchCurrentPrice } from '@/lib/marketDataProvider';
 import { POLL_OPERATIONAL_MS, POLL_DIAGNOSTIC_MS } from '@/lib/pollingIntervals';
 import { isOwnerKeyConfigured } from '@/lib/ownerKey';
 import { loadFailureCause } from '@/lib/loadFailure';
-import { STATUS_ATIVOS } from './ronda';
+import { STATUS_ATIVOS, cotacaoVigente } from './ronda';
 
 const VAZIO = Object.freeze([]);
 
@@ -79,12 +79,18 @@ export function useDadosRonda() {
       staleTime: 15_000,
     })),
   });
+  // Relógio próprio: a idade da cotação passa mesmo quando nada mais muda na tela (e o TanStack Query não recalcula nada se a atualização falha).
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setAgora(Date.now()), 15_000);
+    return () => clearInterval(id);
+  }, []);
   const precos = useMemo(() => {
     const m = {};
-    simbolosComOp.forEach((s, i) => { m[s] = cotacoes[i]?.data ?? null; });
+    simbolosComOp.forEach((s, i) => { m[s] = cotacaoVigente(cotacoes[i], agora); });
     return m;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `cotacoes` muda de identidade a cada render; o que importa é o dado
-  }, [simbolosComOp, cotacoes.map((c) => c.dataUpdatedAt).join(',')]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `cotacoes` muda de identidade a cada render; o que importa é o dado, o erro e a hora
+  }, [simbolosComOp, agora, cotacoes.map((c) => `${c.dataUpdatedAt}:${c.isError ? 1 : 0}`).join(',')]);
 
   const ativosCarregando = ativosQ.isLoading;
   const carregando = (ativosCarregando || ativasCarregando || (sinaisQ.isPending && !sinaisQ.isError)) && !ativosIndisponiveis;

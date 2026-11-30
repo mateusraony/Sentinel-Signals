@@ -32,7 +32,7 @@ import { isBandEnabled } from '@/lib/marketContextBand';
 import { useDadosRonda } from '@/components/dashboard-novo/useDadosRonda';
 import { useEscanearAgora } from '@/components/dashboard-novo/useEscanearAgora';
 import {
-  construirLinhas, ordenarLinhas, filtrarLinhas, montarFaixa, resumoNumerico, STATUS_ATIVOS,
+  construirLinhas, ordenarLinhas, filtrarLinhas, montarFaixa, resumoNumerico, opsSemLinha, STATUS_ATIVOS,
   resumoDosAvisos, resumoDaAgenda, resumoDoDesempenho,
 } from '@/components/dashboard-novo/ronda';
 import FraseDeEstado from '@/components/dashboard-novo/FraseDeEstado';
@@ -180,12 +180,15 @@ export default function DashboardNovo() {
   const filtrosAtivos = busca !== '' || filtroLado !== 'all' || filtroTf !== 'all' || ordem !== 'urgencia';
   const contagemLista = dados.ativosCarregando || dados.ativosErro ? '—' : String(linhas.length);
 
+  const opsExtras = useMemo(() => opsSemLinha({ opsAtivas, ativos, precos }), [opsAtivas, ativos, precos]);
+
   const entradaEstado = {
     carregando: dados.carregando,
     erro: dados.erro,
     monitoradas: ativos.length,
     linhas: linhasTodas,
     dadosAtrasados,
+    opsExtras,
   };
 
   return (
