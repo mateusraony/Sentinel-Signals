@@ -144,7 +144,7 @@ Skills em `.claude/skills/`, regras em `.claude/rules/` (carregam pelos
 | Bug | `sentinel-bug-audit` (reproduzir → teste de regressão → verificar) |
 | Motor de trading | `sentinel-trading-engine-review` + `sentinel-state-machine-test` (concorrência, replay temporal) |
 | Pine/indicador | `sentinel-pine-parity` (comparação barra a barra) |
-| Visual/UI | `sentinel-ui-review` (não tocar lógica de negócio) |
+| Visual/UI | `sentinel-ui-review` (não tocar lógica de negócio); identidade/estética: `frontend-design` + `design-critique`, `ux-copy`, `accessibility-review`, `design-system` |
 | Segurança/secrets/exec | `sentinel-security-review` (menor privilégio, blast radius, rollback) |
 | Milestone grande | `sentinel-release-gate` + plan mode |
 | Decisão crítica | `sentinel-council-review` (revisores independentes) |
