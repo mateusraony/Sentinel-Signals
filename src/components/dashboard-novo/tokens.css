@@ -1,0 +1,137 @@
+/*
+ * TOKENS DA TELA "RONDA" (rota /dashboard-novo) — o ÚNICO lugar com cores e fontes da tela nova.
+ *
+ * Como mudar a aparência: peça "troque a cor de compra" (ou venda, atenção, fundo…) e só este arquivo muda.
+ * Como trocar o tema: o elemento raiz da página tem `data-tema="grafite" | "claro" | "escuro"`. Nada aqui vaza para o
+ * resto do app: tudo fica dentro de `.ronda`.
+ *
+ * Regras de contraste (conferidas por `tokens.test.js`, que LÊ este arquivo e calcula a razão de contraste, WCAG AA):
+ *  - texto normal (--r-texto, --r-texto-suave) e as cores de sinal usadas COMO TEXTO: razão >= 4,5:1 sobre o fundo, a superfície e a superfície alta;
+ *  - texto sobre os fundos tingidos (--r-*-fundo): sempre --r-texto (a cor do sinal fica no ícone e na borda, nunca em texto sobre o tingido);
+ *  - bordas de botões e campos (--r-controle): >= 3:1 (elemento de interface, WCAG 1.4.11).
+ */
+
+/* Fontes: um serifado só para as FRASES (a "voz" do plantão) e a fonte de interface que o app já usa para todo o resto. */
+.ronda {
+  /* Frases (estado do plantão e uma frase por moeda). Pacote self-hosted @fontsource/ibm-plex-serif (400 e 600). */
+  --r-fonte-frase: 'IBM Plex Serif', Georgia, 'Times New Roman', serif;
+  /* Interface, rótulos e números. É a mesma IBM Plex Sans do app; números usam algarismos tabulares (alinham em coluna). */
+  --r-fonte-texto: var(--font-sans, 'IBM Plex Sans'), system-ui, sans-serif;
+
+  /* Escala de texto (rem; 1rem = 16 px). Nada de texto abaixo de 13 px. */
+  --r-t-frase: clamp(1.375rem, 1rem + 1.4vw, 2.0625rem); /* a frase de estado no topo */
+  --r-t-linha: 1.0625rem;  /* frase de cada moeda */
+  --r-t-titulo: 1rem;      /* títulos de seção */
+  --r-t-corpo: 0.9375rem;  /* texto corrido e botões */
+  --r-t-mini: 0.8125rem;   /* notas, rótulos de eixo, datas */
+
+  /* Raios: poucos e com função. Controles e superfícies. */
+  --r-raio-controle: 8px;
+  --r-raio-superficie: 14px;
+}
+
+/* ───────────────────────────── GRAFITE (padrão): cinza médio-escuro, sem preto e sem branco puro ───────────────────────────── */
+.ronda,
+.ronda[data-tema='grafite'] {
+  --r-fundo: #2b2e33;            /* fundo geral da página */
+  --r-superficie: #33373d;       /* painéis e a faixa da vigília */
+  --r-superficie-alta: #3c4148;  /* itens sobre painéis (botões, selo, linha aberta) */
+  --r-borda: #4c525a;            /* linhas finas decorativas */
+  --r-controle: #939aa4;         /* borda de botões e campos (>= 3:1) */
+  --r-texto: #eef0f2;            /* texto principal */
+  --r-texto-suave: #bcc2ca;      /* texto secundário (notas, datas) */
+
+  --r-compra: #5fd8b0;           /* COMPRA: verde-mar */
+  --r-compra-fundo: #3a4f4e;     /* fundo tingido de compra (texto sempre em --r-texto) */
+  --r-venda: #ff918a;            /* VENDA: vermelho-sinal */
+  --r-venda-fundo: #524549;
+  --r-atencao: #f4bf5a;          /* ATENÇÃO: âmbar */
+  --r-atencao-fundo: #504b41;
+  --r-info: #86b8f5;             /* INFORMAÇÃO: azul */
+  --r-info-fundo: #3f4a59;
+
+  --r-foco: #f4bf5a;             /* anel de foco do teclado */
+  --r-faixa-passado: #2b2e33;    /* a metade "passado" da faixa da vigília: mais afundada que o futuro */
+  --r-agora: #eef0f2;            /* a linha "agora" no centro da faixa */
+
+  /* Conteúdo ANTIGO reaproveitado (agenda, desempenho…): usa as variáveis de cor do app, aqui ajustadas ao tema. Valores em HSL "H S L". */
+  --background: 218 9% 18%;
+  --foreground: 210 13% 94%;
+  --card: 216 9% 22%;
+  --card-foreground: 210 13% 94%;
+  --muted: 216 9% 22%;
+  --muted-foreground: 214 12% 76%;
+  --border: 215 9% 30%;
+  --popover: 216 9% 22%;
+  --popover-foreground: 210 13% 94%;
+}
+
+/* ───────────────────────────── CLARO SUAVE: cinza-claro, nunca branco puro ───────────────────────────── */
+.ronda[data-tema='claro'] {
+  --r-fundo: #e7e9ec;
+  --r-superficie: #f3f4f6;
+  --r-superficie-alta: #fafafb;
+  --r-borda: #c5c9cf;
+  --r-controle: #6b737d;
+  --r-texto: #1b1f24;
+  --r-texto-suave: #4a525c;
+
+  --r-compra: #0a6b50;
+  --r-compra-fundo: #d0dfdd;
+  --r-venda: #b3261e;
+  --r-venda-fundo: #e9d5d6;
+  --r-atencao: #845200;
+  --r-atencao-fundo: #e2dcd1;
+  --r-info: #17549f;
+  --r-info-fundo: #d2dce9;
+
+  --r-foco: #17549f;
+  --r-faixa-passado: #e7e9ec;
+  --r-agora: #1b1f24;
+
+  /* O conteúdo antigo foi desenhado só para o escuro (cores fixas em branco/transparente): no tema claro ele aparece numa
+     "ilha" escura (ver .ronda-legado em ronda.css), com as variáveis do tema escuro do app. */
+  --background: 40 8% 7%;
+  --foreground: 40 14% 90%;
+  --card: 40 7% 9%;
+  --card-foreground: 40 14% 90%;
+  --muted: 40 7% 13%;
+  --muted-foreground: 40 6% 62%;
+  --border: 40 8% 17%;
+  --popover: 40 7% 9%;
+  --popover-foreground: 40 14% 90%;
+}
+
+/* ───────────────────────────── ESCURO: o mais fechado, para ambiente com pouca luz ───────────────────────────── */
+.ronda[data-tema='escuro'] {
+  --r-fundo: #131518;
+  --r-superficie: #1b1e22;
+  --r-superficie-alta: #23272c;
+  --r-borda: #353a41;
+  --r-controle: #8b929b;
+  --r-texto: #e9ebee;
+  --r-texto-suave: #aab0b8;
+
+  --r-compra: #45d0a0;
+  --r-compra-fundo: #213935;
+  --r-venda: #ff7b72;
+  --r-venda-fundo: #3d2c2e;
+  --r-atencao: #f2b84b;
+  --r-atencao-fundo: #3b3528;
+  --r-info: #78aef2;
+  --r-info-fundo: #293441;
+
+  --r-foco: #f2b84b;
+  --r-faixa-passado: #131518;
+  --r-agora: #e9ebee;
+
+  --background: 216 12% 8%;
+  --foreground: 216 13% 92%;
+  --card: 214 11% 12%;
+  --card-foreground: 216 13% 92%;
+  --muted: 214 11% 12%;
+  --muted-foreground: 214 9% 69%;
+  --border: 213 11% 20%;
+  --popover: 214 11% 12%;
+  --popover-foreground: 216 13% 92%;
+}

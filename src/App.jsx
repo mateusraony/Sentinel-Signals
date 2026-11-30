@@ -27,6 +27,8 @@ import AppLayout from '@/components/layout/AppLayout';
 // nesse caso específico; qualquer outra falha continua propagando pro
 // ErrorBoundary normalmente.
 const Dashboard = lazyWithReload(() => import('@/pages/Dashboard'));
+// Tela inicial nova ("Ronda"), em paralelo ao Dashboard: só por URL, sem link no menu.
+const DashboardNovo = lazyWithReload(() => import('@/pages/DashboardNovo'));
 const Assets = lazyWithReload(() => import('@/pages/Assets'));
 const Alerts = lazyWithReload(() => import('@/pages/Alerts'));
 const Logs = lazyWithReload(() => import('@/pages/Logs'));
@@ -76,6 +78,7 @@ const AuthenticatedApp = () => {
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/dashboard-novo" element={<DashboardNovo />} />
           <Route path="/assets" element={<Assets />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/logs" element={<Logs />} />
