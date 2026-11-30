@@ -6,10 +6,10 @@ import {
 import TokenIcon from '@/components/TokenIcon';
 import AssetCard from '@/components/dashboard/AssetCard';
 import { phaseCopy } from '@/lib/signalStatus';
-import { rrGeometry } from '@/lib/priceProximity';
+import { rrGeometry, stopPosture } from '@/lib/priceProximity';
 import { stopOutcomeIfHit } from '@/lib/stopGuarantee';
 import {
-  fmtPreco, fmtPct, fmtPctComSinal, fmtR, fmtDecimal, resultadoEmAberto, rotuloDoStop, ROTULO_PERDA_MAX, stopPosture, tempoAberta, dataHoraBrt,
+  fmtPreco, fmtPct, fmtPctComSinal, fmtR, fmtDecimal, resultadoEmAberto, rotuloDoStop, tempoAberta, dataHoraBrt,
   distribuirEmLinhas, distanciaAoStop,
 } from './ronda';
 
@@ -112,7 +112,7 @@ export function BarraDaOperacao({ op, preco }) {
         ))}
       </div>
       <div className="ronda-barra-trilho" aria-hidden="true">
-        {rotuloDoStop(op) === ROTULO_PERDA_MAX && <span className="ronda-barra-risco" style={{ left: `${riscoDe}%`, width: `${riscoAte - riscoDe}%` }} />}
+        {stopPosture(op) === 'risk' && <span className="ronda-barra-risco" style={{ left: `${riscoDe}%`, width: `${riscoAte - riscoDe}%` }} />}
         {pn !== null && (
           <span className="ronda-barra-avanco" data-ganhando={ganhando ? 'sim' : 'nao'} style={{ left: `${de}%`, width: `${ate - de}%` }} />
         )}
