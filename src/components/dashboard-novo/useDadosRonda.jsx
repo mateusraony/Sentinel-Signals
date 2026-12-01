@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueries } from '@tanstack/react-query';
 import { backend } from '@/api/entities';
-import { fetchCurrentPrice } from '@/lib/marketDataProvider';
+import { fetchCurrentPrice, fetch24hStats } from '@/lib/marketDataProvider';
+import { describeChange24h, queryChangeOptions } from '@/lib/priceChange24h';
 import { POLL_OPERATIONAL_MS, POLL_DIAGNOSTIC_MS } from '@/lib/pollingIntervals';
 import { isOwnerKeyConfigured } from '@/lib/ownerKey';
 import { loadFailureCause } from '@/lib/loadFailure';
@@ -92,6 +93,23 @@ export function useDadosRonda() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `cotacoes` muda de identidade a cada render; o que importa é o dado, o erro e a hora
   }, [simbolosComOp, agora, cotacoes.map((c) => `${c.dataUpdatedAt}:${c.isError ? 1 : 0}`).join(',')]);
 
+  // Variação de 24 h por moeda: a MESMA consulta (chave `['24h-stats', símbolo]`, mesma busca e mesmo ritmo) que os cartões do Dashboard atual fazem.
+  // Como a faixa de preços do topo do app só LÊ esse cache (sem buscar), rodar a consulta aqui traz de volta o "+2,3% 24h" da faixa nesta tela.
+  const variacoesQ = useQueries({
+    queries: ativos.map((a) => ({
+      queryKey: ['24h-stats', a.symbol],
+      queryFn: () => fetch24hStats(a.symbol),
+      refetchInterval: 60_000,
+      staleTime: 30_000,
+    })),
+  });
+  const variacoes = useMemo(() => {
+    const m = {};
+    ativos.forEach((a, i) => { m[a.symbol] = describeChange24h(variacoesQ[i]?.data, agora, queryChangeOptions(variacoesQ[i])); });
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `variacoesQ` muda de identidade a cada render; o que importa é o dado, o erro e a hora
+  }, [ativos, agora, variacoesQ.map((c) => `${c.dataUpdatedAt}:${c.isError ? 1 : 0}`).join(',')]);
+
   const ativosCarregando = ativosQ.isLoading;
   const carregando = (ativosCarregando || ativasCarregando || (sinaisQ.isPending && !sinaisQ.isError)) && !ativosIndisponiveis;
   const erro = ativosIndisponiveis || operacoesIndisponiveis || sinaisIndisponiveis;
@@ -106,7 +124,7 @@ export function useDadosRonda() {
     : null;
 
   return {
-    ativos, estados, sinais, operacoes, opsAtivas, tarefas, precos,
+    ativos, estados, sinais, operacoes, opsAtivas, tarefas, precos, variacoes,
     carregando, erro, ativosCarregando, ativosErro: ativosIndisponiveis,
     estadosIndisponiveis, sinaisIndisponiveis, operacoesIndisponiveis, ativasCarregando,
     tarefasErro: tarefasQ.isError && tarefas.length === 0,

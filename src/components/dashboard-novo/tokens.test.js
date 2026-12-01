@@ -42,38 +42,49 @@ export const contraste = (a, b) => {
 
 const SUPERFICIES = ['r-fundo', 'r-superficie', 'r-superficie-alta', 'r-faixa-passado'];
 const SINAIS = ['r-compra', 'r-venda', 'r-atencao', 'r-info'];
+// Grafite e escuro são os temas do seletor: texto pequeno ali exige 7:1. O claro é experimental (4,5:1).
+const MINIMO_TEXTO = { grafite: 7, escuro: 7, claro: 4.5 };
 
-describe('contraste dos tokens da Ronda (WCAG AA)', () => {
+describe('contraste dos tokens da Ronda (WCAG)', () => {
   it('a razão de contraste calculada bate com valores conhecidos', () => {
     expect(contraste('#000000', '#ffffff')).toBeCloseTo(21, 1);
     expect(contraste('#777777', '#ffffff')).toBeCloseTo(4.48, 1);
   });
 
   for (const [tema, t] of Object.entries(TEMAS)) {
+    const minimo = MINIMO_TEXTO[tema];
     describe(`tema ${tema}`, () => {
       it('define todos os tokens de cor esperados', () => {
-        for (const k of ['r-fundo', 'r-superficie', 'r-superficie-alta', 'r-faixa-passado', 'r-texto', 'r-texto-suave', 'r-controle', 'r-foco', 'r-agora', ...SINAIS, ...SINAIS.map((s) => `${s}-fundo`)]) {
+        for (const k of ['r-fundo', 'r-superficie', 'r-superficie-alta', 'r-faixa-passado', 'r-borda', 'r-linha', 'r-texto', 'r-texto-suave', 'r-controle', 'r-foco', 'r-agora', ...SINAIS, ...SINAIS.map((s) => `${s}-fundo`)]) {
           expect(t[k], `${tema}: falta ${k}`).toMatch(/^#[0-9a-f]{6}$/i);
         }
       });
 
-      it.each(['r-texto', 'r-texto-suave'])('%s tem >= 4,5:1 sobre fundo, superfície, superfície alta e faixa do passado', (texto) => {
-        for (const s of SUPERFICIES) expect(contraste(t[texto], t[s]), `${tema}: ${texto} sobre ${s}`).toBeGreaterThanOrEqual(4.5);
+      it.each(['r-texto', 'r-texto-suave'])(`%s tem >= ${minimo}:1 sobre fundo, superfície, superfície alta e faixa do passado`, (texto) => {
+        for (const s of SUPERFICIES) expect(contraste(t[texto], t[s]), `${tema}: ${texto} sobre ${s}`).toBeGreaterThanOrEqual(minimo);
       });
 
-      it.each(SINAIS)('%s usado como texto tem >= 4,5:1 sobre fundo, superfície e superfície alta', (sinal) => {
-        for (const s of ['r-fundo', 'r-superficie', 'r-superficie-alta']) expect(contraste(t[sinal], t[s]), `${tema}: ${sinal} sobre ${s}`).toBeGreaterThanOrEqual(4.5);
+      it.each(SINAIS)(`%s usado como texto tem >= ${minimo}:1 sobre fundo e superfície`, (sinal) => {
+        for (const s of ['r-fundo', 'r-superficie']) expect(contraste(t[sinal], t[s]), `${tema}: ${sinal} sobre ${s}`).toBeGreaterThanOrEqual(minimo);
       });
 
-      it.each(SINAIS)('texto principal sobre o fundo tingido de %s tem >= 4,5:1, e o ícone/borda do sinal >= 3:1', (sinal) => {
+      it.each(SINAIS)('%s: sobre a superfície alta (só ícone e traço, nunca texto pequeno) tem >= 3:1', (sinal) => {
+        expect(contraste(t[sinal], t['r-superficie-alta']), `${tema}: ${sinal} sobre superfície alta`).toBeGreaterThanOrEqual(3);
+      });
+
+      it.each(SINAIS)(`texto principal sobre o fundo tingido de %s tem >= ${minimo}:1, o suave >= 4,5:1, e o ícone/borda do sinal >= 3:1`, (sinal) => {
         const tingido = t[`${sinal}-fundo`];
-        expect(contraste(t['r-texto'], tingido), `${tema}: texto sobre ${sinal}-fundo`).toBeGreaterThanOrEqual(4.5);
+        expect(contraste(t['r-texto'], tingido), `${tema}: texto sobre ${sinal}-fundo`).toBeGreaterThanOrEqual(minimo);
         expect(contraste(t['r-texto-suave'], tingido), `${tema}: texto suave sobre ${sinal}-fundo`).toBeGreaterThanOrEqual(4.5);
         expect(contraste(t[sinal], tingido), `${tema}: ${sinal} sobre ${sinal}-fundo`).toBeGreaterThanOrEqual(3);
       });
 
       it('borda de controle (botões e campos) tem >= 3:1 sobre fundo e superfície', () => {
         for (const s of ['r-fundo', 'r-superficie']) expect(contraste(t['r-controle'], t[s]), `${tema}: controle sobre ${s}`).toBeGreaterThanOrEqual(3);
+      });
+
+      it('o painel se separa do fundo: a borda de painel tem >= 3:1 sobre o fundo E sobre a superfície', () => {
+        for (const s of ['r-fundo', 'r-superficie']) expect(contraste(t['r-borda'], t[s]), `${tema}: borda sobre ${s}`).toBeGreaterThanOrEqual(3);
       });
 
       it('anel de foco e linha "agora" têm >= 3:1 sobre as superfícies', () => {
@@ -89,4 +100,10 @@ describe('contraste dos tokens da Ronda (WCAG AA)', () => {
       });
     });
   }
+
+  it('o tema claro está marcado como experimental no tokens.css e o seletor só mostra grafite e escuro', () => {
+    const bruto = readFileSync(join(dir, 'tokens.css'), 'utf8');
+    expect(bruto).toMatch(/CLARO SUAVE \(EXPERIMENTAL/);
+    expect(bruto).toMatch(/\?tema=claro/);
+  });
 });

@@ -2,13 +2,18 @@
  * TOKENS DA TELA "RONDA" (rota /dashboard-novo) — o ÚNICO lugar com cores e fontes da tela nova.
  *
  * Como mudar a aparência: peça "troque a cor de compra" (ou venda, atenção, fundo…) e só este arquivo muda.
- * Como trocar o tema: o elemento raiz da página tem `data-tema="grafite" | "claro" | "escuro"`. Nada aqui vaza para o
+ * Como trocar o tema: o elemento raiz da página tem `data-tema="grafite" | "escuro" | "claro"`. Nada aqui vaza para o
  * resto do app: tudo fica dentro de `.ronda`.
  *
- * Regras de contraste (conferidas por `tokens.test.js`, que LÊ este arquivo e calcula a razão de contraste, WCAG AA):
- *  - texto normal (--r-texto, --r-texto-suave) e as cores de sinal usadas COMO TEXTO: razão >= 4,5:1 sobre o fundo, a superfície e a superfície alta;
+ * Temas: GRAFITE (padrão) e ESCURO aparecem no seletor da tela. O CLARO SUAVE é EXPERIMENTAL: não aparece no seletor, só abre por
+ * `?tema=claro` (ele destoa do menu escuro do app e o conteúdo antigo reaproveitado só foi desenhado para fundo escuro).
+ *
+ * Regras de contraste (conferidas por `tokens.test.js`, que LÊ este arquivo e calcula a razão de contraste, WCAG):
+ *  - texto pequeno (menos de 14 px) no GRAFITE e no ESCURO: --r-texto e --r-texto-suave >= 7:1 sobre fundo, superfície, superfície alta e faixa do passado;
+ *    as cores de sinal usadas COMO TEXTO (compra, venda, atenção, info) >= 7:1 sobre fundo e superfície (no claro, >= 4,5:1);
  *  - texto sobre os fundos tingidos (--r-*-fundo): sempre --r-texto (a cor do sinal fica no ícone e na borda, nunca em texto sobre o tingido);
- *  - bordas de botões e campos (--r-controle): >= 3:1 (elemento de interface, WCAG 1.4.11).
+ *  - ícones e marcas de sinal >= 3:1; bordas de botões e campos (--r-controle) >= 3:1;
+ *  - bordas de painel (--r-borda) >= 3:1 sobre o fundo E sobre a superfície: o painel nunca "some" no fundo, em nenhum tema.
  */
 
 /* Fontes: um serifado só para as FRASES (a "voz" do plantão) e a fonte de interface que o app já usa para todo o resto. */
@@ -19,7 +24,8 @@
   --r-fonte-texto: var(--font-sans, 'IBM Plex Sans'), system-ui, sans-serif;
 
   /* Escala de texto (rem; 1rem = 16 px). Nada de texto abaixo de 13 px. */
-  --r-t-frase: clamp(1.375rem, 1rem + 1.4vw, 2.0625rem); /* a frase de estado no topo */
+  --r-t-frase: clamp(1.375rem, 1rem + 1.2vw, 1.875rem); /* a frase de estado no topo */
+  --r-t-contador: clamp(1.75rem, 1.4rem + 1vw, 2.375rem); /* os 3 contadores grandes */
   --r-t-linha: 1.0625rem;  /* frase de cada moeda */
   --r-t-titulo: 1rem;      /* títulos de seção */
   --r-t-corpo: 0.9375rem;  /* texto corrido e botões */
@@ -36,23 +42,24 @@
   --r-fundo: #2b2e33;            /* fundo geral da página */
   --r-superficie: #33373d;       /* painéis e a faixa da vigília */
   --r-superficie-alta: #3c4148;  /* itens sobre painéis (botões, selo, linha aberta) */
-  --r-borda: #4c525a;            /* linhas finas decorativas */
-  --r-controle: #939aa4;         /* borda de botões e campos (>= 3:1) */
-  --r-texto: #eef0f2;            /* texto principal */
-  --r-texto-suave: #bcc2ca;      /* texto secundário (notas, datas) */
+  --r-borda: #7a828c;            /* contorno de painéis (>= 3:1 sobre fundo e superfície) */
+  --r-linha: #454b53;            /* linhas finas entre linhas de lista (decorativas) */
+  --r-controle: #9aa1ab;         /* borda de botões e campos (>= 3:1) */
+  --r-texto: #f2f4f6;            /* texto principal */
+  --r-texto-suave: #d3d8de;      /* texto secundário (notas, datas): >= 7:1 */
 
-  --r-compra: #5fd8b0;           /* COMPRA: verde-mar */
-  --r-compra-fundo: #3a4f4e;     /* fundo tingido de compra (texto sempre em --r-texto) */
-  --r-venda: #ff918a;            /* VENDA: vermelho-sinal */
-  --r-venda-fundo: #524549;
-  --r-atencao: #f4bf5a;          /* ATENÇÃO: âmbar */
-  --r-atencao-fundo: #504b41;
-  --r-info: #86b8f5;             /* INFORMAÇÃO: azul */
-  --r-info-fundo: #3f4a59;
+  --r-compra: #74e0bb;           /* COMPRA: verde-mar */
+  --r-compra-fundo: #3d5050;     /* fundo tingido de compra (texto sempre em --r-texto) */
+  --r-venda: #ffb3ae;            /* VENDA: vermelho-sinal */
+  --r-venda-fundo: #524a4e;
+  --r-atencao: #f7c96a;          /* ATENÇÃO: âmbar */
+  --r-atencao-fundo: #504d44;
+  --r-info: #a2caf8;             /* INFORMAÇÃO: azul */
+  --r-info-fundo: #444d59;
 
-  --r-foco: #f4bf5a;             /* anel de foco do teclado */
+  --r-foco: #f7c96a;             /* anel de foco do teclado */
   --r-faixa-passado: #2b2e33;    /* a metade "passado" da faixa da vigília: mais afundada que o futuro */
-  --r-agora: #eef0f2;            /* a linha "agora" no centro da faixa */
+  --r-agora: #f2f4f6;            /* a linha "agora" no centro da faixa */
 
   /* Conteúdo ANTIGO reaproveitado (agenda, desempenho…): usa as variáveis de cor do app, aqui ajustadas ao tema. Valores em HSL "H S L". */
   --background: 218 9% 18%;
@@ -66,26 +73,62 @@
   --popover-foreground: 210 13% 94%;
 }
 
-/* ───────────────────────────── CLARO SUAVE: cinza-claro, nunca branco puro ───────────────────────────── */
+/* ───────────────────────────── ESCURO: o mais fechado, para ambiente com pouca luz ───────────────────────────── */
+.ronda[data-tema='escuro'] {
+  --r-fundo: #131518;
+  --r-superficie: #1b1e22;
+  --r-superficie-alta: #262a30;
+  --r-borda: #656c76;
+  --r-linha: #2c3037;
+  --r-controle: #8b929b;
+  --r-texto: #eceef1;
+  --r-texto-suave: #c9ced5;
+
+  --r-compra: #58d8ad;
+  --r-compra-fundo: #243a37;
+  --r-venda: #ff8d84;
+  --r-venda-fundo: #3d2f31;
+  --r-atencao: #f5bf5c;
+  --r-atencao-fundo: #3c362b;
+  --r-info: #8fbdf5;
+  --r-info-fundo: #2c3642;
+
+  --r-foco: #f5bf5c;
+  --r-faixa-passado: #131518;
+  --r-agora: #eceef1;
+
+  --background: 216 12% 8%;
+  --foreground: 216 13% 92%;
+  --card: 214 11% 12%;
+  --card-foreground: 216 13% 92%;
+  --muted: 214 11% 12%;
+  --muted-foreground: 214 9% 69%;
+  --border: 213 11% 20%;
+  --popover: 214 11% 12%;
+  --popover-foreground: 216 13% 92%;
+}
+
+/* ───────────────────────────── CLARO SUAVE (EXPERIMENTAL, só por ?tema=claro): cinza-claro, nunca branco puro ───────────────────────────── */
 .ronda[data-tema='claro'] {
   --r-fundo: #e7e9ec;
   --r-superficie: #f3f4f6;
   --r-superficie-alta: #fafafb;
-  --r-borda: #c5c9cf;
+  --r-borda: #737b85;
+  --r-linha: #d3d6db;
   --r-controle: #6b737d;
   --r-texto: #1b1f24;
-  --r-texto-suave: #4a525c;
+  --r-texto-suave: #3d454e;
 
-  --r-compra: #0a6b50;
-  --r-compra-fundo: #d0dfdd;
-  --r-venda: #b3261e;
-  --r-venda-fundo: #e9d5d6;
-  --r-atencao: #845200;
-  --r-atencao-fundo: #e2dcd1;
-  --r-info: #17549f;
-  --r-info-fundo: #d2dce9;
+  --r-compra: #075d45;
+  --r-compra-fundo: #d0dddb;
+  --r-venda: #a3201a;
+  --r-venda-fundo: #e7d4d5;
+  --r-atencao: #734600;
+  --r-atencao-fundo: #e0dad1;
+  --r-info: #124a8c;
+  --r-info-fundo: #d1dbe6;
 
-  --r-foco: #17549f;
+  --r-foco: #124a8c;
   --r-faixa-passado: #e7e9ec;
   --r-agora: #1b1f24;
 
@@ -100,38 +143,4 @@
   --border: 40 8% 17%;
   --popover: 40 7% 9%;
   --popover-foreground: 40 14% 90%;
-}
-
-/* ───────────────────────────── ESCURO: o mais fechado, para ambiente com pouca luz ───────────────────────────── */
-.ronda[data-tema='escuro'] {
-  --r-fundo: #131518;
-  --r-superficie: #1b1e22;
-  --r-superficie-alta: #23272c;
-  --r-borda: #353a41;
-  --r-controle: #8b929b;
-  --r-texto: #e9ebee;
-  --r-texto-suave: #aab0b8;
-
-  --r-compra: #45d0a0;
-  --r-compra-fundo: #213935;
-  --r-venda: #ff7b72;
-  --r-venda-fundo: #3d2c2e;
-  --r-atencao: #f2b84b;
-  --r-atencao-fundo: #3b3528;
-  --r-info: #78aef2;
-  --r-info-fundo: #293441;
-
-  --r-foco: #f2b84b;
-  --r-faixa-passado: #131518;
-  --r-agora: #e9ebee;
-
-  --background: 216 12% 8%;
-  --foreground: 216 13% 92%;
-  --card: 214 11% 12%;
-  --card-foreground: 216 13% 92%;
-  --muted: 214 11% 12%;
-  --muted-foreground: 214 9% 69%;
-  --border: 213 11% 20%;
-  --popover: 214 11% 12%;
-  --popover-foreground: 216 13% 92%;
 }

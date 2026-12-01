@@ -58,7 +58,7 @@ let spyErro;
 beforeEach(() => {
   erros = [];
   spyErro = vi.spyOn(console, 'error').mockImplementation((...args) => { erros.push(args.join(' ')); });
-  window.matchMedia ??= () => ({ matches: true, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+  window.matchMedia ??= (q) => ({ matches: /min-width/.test(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
   try { window.localStorage.clear(); } catch { /* sem armazenamento */ }
 });
@@ -80,7 +80,7 @@ describe.each([
   it('renderiza sem lançar e sem erro de console', async () => {
     const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
     const { container, findByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    expect(await findByRole('heading', { level: 1, name: 'Ronda' })).toBeTruthy();
+    expect(await findByRole('heading', { level: 1, name: 'Início' })).toBeTruthy();
     await new Promise((r) => setTimeout(r, 30));
     expect(container.querySelector('[data-testid="ronda-raiz"]')).toBeTruthy();
     expect(relevantes(), `logou erro:\n${relevantes().join('\n---\n')}`).toEqual([]);
@@ -107,10 +107,9 @@ describe('Ronda — conteúdo', () => {
     estado.populated = true;
     const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
     const { findAllByRole, getByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    const lista = await findAllByRole('listitem');
-    expect(lista.length).toBeGreaterThan(0);
-    const botoes = (await findAllByRole('button')).filter((b) => b.hasAttribute('aria-controls') && b.closest('.ronda-linha'));
-    expect(botoes.length).toBeGreaterThan(0);
+    await findAllByRole('listitem');
+    await waitFor(() => expect(document.querySelectorAll('.ronda-linha-botao').length).toBeGreaterThan(0));
+    const botoes = [...document.querySelectorAll('.ronda-linha-botao')];
     expect(botoes[0].getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(botoes[0]);
     expect(botoes[0].getAttribute('aria-expanded')).toBe('true');
@@ -122,8 +121,10 @@ describe('Ronda — conteúdo', () => {
       expect(todos.every((b) => b.getAttribute('aria-expanded') === 'true')).toBe(true);
     });
     expect(within(document.querySelector('.ronda-linha')).getByRole('button', { name: 'Detalhes técnicos' })).toBeTruthy();
-    // O "?" da nota explica que não é chance de ganhar (abre e fecha com aria-expanded).
-    const ajuda = document.querySelector('.ronda-linha .ronda-ajuda');
+    // "Mais detalhes" guarda R, nota, funding, variação e gráficos; o "?" da nota explica que não é chance de ganhar.
+    const primeira = document.querySelector('.ronda-linha');
+    fireEvent.click(within(primeira).getByRole('button', { name: 'Mais detalhes' }));
+    const ajuda = primeira.querySelector('.ronda-mais .ronda-ajuda');
     expect(ajuda).toBeTruthy();
     expect(ajuda.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(ajuda);
@@ -131,26 +132,87 @@ describe('Ronda — conteúdo', () => {
     expect(document.body.textContent).toMatch(/Não é a chance de ganhar/);
   });
 
-  it('a contagem nunca mostra "0" enquanto carrega: o resumo usa "—"', async () => {
+  it('a contagem nunca mostra "0" enquanto carrega: contadores e "Ver os números" usam "—"', async () => {
     estado.populated = true;
     const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
     const { getByTestId } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
     // Logo após montar, as consultas ainda não responderam.
+    for (const id of ['ops', 'hoje', 'moedas']) expect(getByTestId(`ronda-contador-${id}`).textContent).toMatch(/^—/);
     const texto = getByTestId('ronda-resumo').textContent;
-    expect(texto).toMatch(/Vigiando — moedas/);
-    expect(texto).not.toMatch(/: 0\b/);
+    expect(texto).toMatch(/Moedas vigiadas.*—/);
+    expect(texto).not.toMatch(/\b0\b/);
     expect(document.body.textContent).toMatch(/Conferindo a ronda/);
+    expect(document.querySelector('[data-testid="ronda-carteira"]')).toBeNull();
   });
 
-  it('o tema muda só trocando o atributo data-tema', async () => {
+  it('com dados: 3 contadores grandes, o resumo recolhido em "Ver os números" e a frase de estado sem o lembrete misturado', async () => {
+    estado.populated = true;
+    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
+    const { findByTestId, getByRole, getByTestId } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
+    const ops = await waitFor(() => { const el = getByTestId('ronda-contador-ops'); expect(el.textContent).not.toMatch(/^—/); return el; });
+    expect(ops.textContent).toMatch(/operaç/);
+    expect(getByTestId('ronda-contador-hoje')).toBeTruthy();
+    expect(getByTestId('ronda-contador-moedas')).toBeTruthy();
+    const verNumeros = getByRole('button', { name: /Ver os números/ });
+    expect(verNumeros.getAttribute('aria-expanded')).toBe('false');
+    expect(getByTestId('ronda-resumo').hidden).toBe(true);
+    fireEvent.click(verNumeros);
+    expect(getByTestId('ronda-resumo').hidden).toBe(false);
+    for (const termo of ['Prioridade alta', 'Aguardando', 'Avisos novos hoje', 'Para você conferir', 'Histórico de avisos']) expect(getByTestId('ronda-resumo').textContent).toContain(termo);
+    // O lembrete é uma frase PRÓPRIA, fora da frase de estado.
+    const lembrete = await findByTestId('ronda-lembrete');
+    expect(lembrete.textContent).toMatch(/esperam? a sua conferência \(só lembrete/);
+    expect(lembrete.closest('.ronda-frase')).toBeNull();
+  });
+
+  it('"Precisa de atenção" só aparece quando há o que olhar, e nunca traz os sinais para conferir; o lembrete fica em "Lembretes e sistema"', async () => {
+    estado.populated = true;
+    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
+    const { findByTestId, getByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
+    // No exemplo a moeda nunca foi lida (sem last_scan_at): isso exige olhar.
+    const atencao = await findByTestId('ronda-atencao');
+    expect(atencao.textContent).toMatch(/ainda sem nenhuma leitura|dados atrasados/);
+    expect(atencao.textContent).not.toMatch(/conferência|Já vi|Ignorar/);
+    const lembretes = getByRole('region', { name: 'Lembretes e sistema' });
+    expect(within(lembretes).getAllByRole('button', { name: 'Já vi' }).length).toBeGreaterThan(0);
+  });
+
+  it('vazio: não existe painel "Precisa de atenção" e não há botão "Escanear agora" (o app já tem o "Scan" no topo)', async () => {
     estado.populated = false;
     const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-    const { getByRole, getByTestId } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
+    const { findByText, queryByTestId, queryByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
+    await findByText(/Nenhuma moeda monitorada/);
+    expect(queryByTestId('ronda-atencao')).toBeNull();
+    expect(queryByRole('button', { name: /Escanear agora/ })).toBeNull();
+    expect(queryByRole('button', { name: 'Comparar' })).toBeTruthy();
+  });
+
+  it('a linha FECHADA de operação aberta já mostra resultado, stop, alvo 1 e há quanto tempo (sem clicar)', async () => {
+    estado.populated = true;
+    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
+    const { findByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
+    await findByRole('heading', { level: 3, name: /BTC — comprado/ });
+    const linha = document.querySelector('.ronda-linha[data-op="sim"]');
+    expect(linha.getAttribute('data-aberta')).toBe('nao');
+    for (const classe of ['.ronda-col-res', '.ronda-col-stop', '.ronda-col-alvo', '.ronda-col-tempo']) expect(linha.querySelector(classe), classe).toBeTruthy();
+    expect(linha.querySelector('.ronda-col-alvo').textContent).toMatch(/saiu/);
+    // O cabeçalho das colunas explica o R (e o "?" é um botão fora das linhas clicáveis).
+    const ajudaR = document.querySelector('.ronda-colunas-cab .ronda-ajuda');
+    expect(ajudaR.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(ajudaR);
+    expect(document.querySelector('.ronda-colunas-ajuda').textContent).toMatch(/quantas vezes o risco inicial/);
+  });
+
+  it('o tema muda só trocando o atributo data-tema; o seletor mostra só Grafite e Escuro (o claro é experimental, só por ?tema=claro)', async () => {
+    estado.populated = false;
+    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
+    const { getByRole, getByTestId, queryByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
     expect(getByTestId('ronda-raiz').getAttribute('data-tema')).toBe('grafite');
-    fireEvent.click(getByRole('button', { name: /Claro suave/ }));
-    expect(getByTestId('ronda-raiz').getAttribute('data-tema')).toBe('claro');
-    fireEvent.click(getByRole('button', { name: /Escuro/ }));
+    expect(queryByRole('button', { name: /Claro suave/ })).toBeNull();
+    fireEvent.click(getByRole('button', { name: 'Escuro' }));
     expect(getByTestId('ronda-raiz').getAttribute('data-tema')).toBe('escuro');
+    fireEvent.click(getByRole('button', { name: 'Grafite' }));
+    expect(getByTestId('ronda-raiz').getAttribute('data-tema')).toBe('grafite');
   });
 
   it('vazio: mostra o estado vazio, "Já vi"/"Ignorar" não aparecem e nada diz 0 sem saber', async () => {
@@ -169,23 +231,24 @@ describe('Ronda — conteúdo', () => {
     expect((await findAllByRole('button', { name: 'Ignorar' })).length).toBeGreaterThan(0);
   });
 
-  it('no celular: o resumo em números e o painel de atenção começam recolhidos e abrem com aria-expanded', async () => {
+  it('no celular: "Lembretes e sistema" começa recolhido (com resumo de uma linha) e abre com aria-expanded; a faixa vira a versão compacta', async () => {
     estado.populated = true;
     const antes = window.matchMedia;
-    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+    // celular: "max-width" vale; "min-width" (computador) não
+    window.matchMedia = (q) => ({ matches: /max-width/.test(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
     try {
       const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-      const { getByRole, getByTestId, findByText } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
+      const { getByRole, findByText } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
       await findByText(/Tudo em ordem|Atenção|operação aberta|Sem operação/);
-      expect(getByTestId('ronda-resumo').hidden).toBe(true);
-      const verResumo = getByRole('button', { name: /Ver o resumo em números/ });
-      expect(verResumo.getAttribute('aria-expanded')).toBe('false');
-      fireEvent.click(verResumo);
-      expect(getByTestId('ronda-resumo').hidden).toBe(false);
-      const atencao = getByRole('button', { name: /Precisa de atenção/ });
-      expect(atencao.getAttribute('aria-expanded')).toBe('false');
-      fireEvent.click(atencao);
-      expect(atencao.getAttribute('aria-expanded')).toBe('true');
+      const botao = getByRole('button', { name: /Lembretes e sistema/ });
+      expect(botao.getAttribute('aria-expanded')).toBe('false');
+      expect(document.querySelector('.ronda-lembretes-resumo').textContent).toMatch(/para conferir/);
+      fireEvent.click(botao);
+      expect(botao.getAttribute('aria-expanded')).toBe('true');
+      // faixa do celular: sem rolagem lateral e com a lista em texto
+      await waitFor(() => expect(document.querySelector('.vigilia-celular')).toBeTruthy());
+      expect(document.querySelector('.vigilia-rolagem')).toBeNull();
+      expect(document.querySelector('.vigilia-lista').textContent).toMatch(/Agenda dos EUA|Nenhum evento|CPI/);
     } finally {
       window.matchMedia = antes;
     }

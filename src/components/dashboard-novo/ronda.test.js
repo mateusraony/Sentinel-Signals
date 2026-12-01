@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   fraseDeEstado, posicaoNaFaixa, marcasDeHora, distribuirEmLinhas, montarFaixa, construirLinhas, ordenarPorUrgencia, ordenarLinhas,
-  filtrarLinhas, resumoNumerico, textoDoResumo, partesDoResumo, operacaoPertoDoStop, distanciaAoStop, resultadoEmAberto, fraseDaMoeda,
+  filtrarLinhas, resumoNumerico, textoDoResumo, operacaoPertoDoStop, distanciaAoStop, resultadoEmAberto, fraseDaMoeda,
   cotacaoVigente, opsSemLinha, COTACAO_VELHA_MS,
+  empilharIntervalos, desfechoDaOperacao, itensDeAtencao, contadoresDoTopo, linhasDosNumeros, riscoDaCarteira, textoRiscoDaCarteira,
+  colunasDaOperacao, tresFrasesDaOperacao, frasePraConferir, duracaoCurta, linhasDeOpsSemMoeda,
   URGENCIA, JANELA, LIMIAR_PERTO_DO_STOP, fmtPct, fmtPctComSinal, fmtR, haQuanto, duracao, resumoDaFaixa, resumoDaAgenda, resumoDoDesempenho,
 } from './ronda';
 
@@ -169,8 +171,9 @@ describe('construirLinhas e ordenação por urgência', () => {
   });
   it('a frase da operação diz em linguagem simples o estado e termina com a ação', () => {
     const btc = linhas.find((l) => l.simbolo === 'BTC');
-    expect(btc.frase).toMatch(/^BTC — comprado \(aposta na alta\), ganhando 3,00% desde a entrada/);
-    expect(btc.frase).toMatch(/Nada a fazer\.$/);
+    // Os números (resultado, stop, alvo) ficam nas colunas da linha; a frase só conta o estado em palavras.
+    expect(btc.frase).toBe('BTC — comprado (aposta na alta), ganhando. O stop limita a perda. Nada a fazer.');
+    expect(btc.frase).not.toMatch(/\d/);
     const sol = linhas.find((l) => l.simbolo === 'SOL');
     expect(sol.frase).toMatch(/perto do stop/);
     expect(sol.tom).toBe('atencao');
@@ -210,7 +213,7 @@ describe('construirLinhas e ordenação por urgência', () => {
 describe('fraseDeEstado', () => {
   const linhaOp = (extra = {}) => ({ op: opBuy(), perto: false, preco: 103, simbolo: 'BTC', ...extra });
   it('carregando: nunca afirma nada', () => {
-    expect(fraseDeEstado({ carregando: true })).toEqual({ tom: 'carregando', texto: 'Conferindo a ronda…' });
+    expect(fraseDeEstado({ carregando: true })).toEqual({ tom: 'carregando', texto: 'Conferindo a ronda…', lembrete: null });
   });
   it('erro de carga: avisa que não dá para dizer, mesmo que haja linhas', () => {
     const r = fraseDeEstado({ erro: true, monitoradas: 3, linhas: [linhaOp()] });
@@ -223,10 +226,10 @@ describe('fraseDeEstado', () => {
   });
   it('tudo em ordem com 2 operações abertas', () => {
     const r = fraseDeEstado({ monitoradas: 6, linhas: [linhaOp(), linhaOp()] });
-    expect(r).toEqual({ tom: 'ok', texto: 'Tudo em ordem. 2 operações abertas, nenhuma exige ação sua.' });
+    expect(r).toEqual({ tom: 'ok', texto: 'Tudo em ordem. 2 operações abertas, nenhuma exige ação.', lembrete: null });
   });
   it('singular: 1 operação aberta', () => {
-    expect(fraseDeEstado({ monitoradas: 6, linhas: [linhaOp()] }).texto).toBe('Tudo em ordem. 1 operação aberta, nenhuma exige ação sua.');
+    expect(fraseDeEstado({ monitoradas: 6, linhas: [linhaOp()] }).texto).toBe('Tudo em ordem. 1 operação aberta, nenhuma exige ação.');
   });
   it('operação perto do stop vira atenção, com o nome e a distância', () => {
     const r = fraseDeEstado({ monitoradas: 6, linhas: [linhaOp({ perto: true, preco: 96 })] });
@@ -287,21 +290,53 @@ describe('resumo numérico', () => {
   });
   it('usa palavras diferentes para contagens diferentes', () => {
     const t = textoDoResumo(r);
-    expect(t).toMatch(/Avisos novos hoje: 4\./);
-    expect(t).toMatch(/Para você conferir: 4\./);
-    expect(t).toMatch(/No histórico de avisos: 4 de compra e 1 de venda\./);
-    expect(t).toMatch(/Prioridade alta \(aviso forte ou operação com nota 85 ou mais\)/);
+    expect(t).toMatch(/Avisos novos hoje \(.*\): 4\./);
+    expect(t).toMatch(/Para você conferir \(.*\): 4\./);
+    expect(t).toMatch(/Histórico de avisos \(.*\): 4 de compra e 1 de venda\./);
+    expect(t).toMatch(/Prioridade alta \(aviso forte ou operação com nota 85 ou mais\): 4 \(BTC, SOL, LINK, \+1\)\./);
+    expect(t).toMatch(/Aguardando \(tem aviso, mas ainda não tem operação aberta\): 4 \(ETH, SOL, LINK, \+1\)\./);
+    const termos = linhasDosNumeros(r).map((l) => l.termo);
+    expect(new Set(termos).size).toBe(termos.length);
+  });
+  it('as operações abertas entram com o lado e o "alvo 1 já realizado" do runner', () => {
+    const rr = resumoNumerico({ ativos, sinais, operacoes: [opBuy({ status: 'RUNNER_ACTIVE' }), opBuy({ id: 'o2', asset_id: 'a2', symbol: 'ETHUSDT', side: 'SELL' })], pendentes: 0, agoraMs: AGORA });
+    expect(rr.opsAbertas.n).toBe(2);
+    expect(rr.opsAbertas.texto).toBe('BTC (compra, alvo 1 já realizado), ETH (venda)');
+  });
+  it('moedas vigiadas diz quantas estão com dado em dia', () => {
+    const linha = linhasDosNumeros(resumoNumerico({ ativos, sinais, operacoes, pendentes: 4, agoraMs: AGORA, ativosEmDia: 5 })).find((l) => l.id === 'moedas');
+    expect(linha.valor).toBe('6');
+    expect(linha.explicacao).toMatch(/5 com dado em dia/);
   });
   it('carregando ou com falha: todas as contagens viram "—", nunca "0"', () => {
     const nulo = resumoNumerico({ ativos: [], sinais: [], operacoes: [], pendentes: null, agoraMs: AGORA, nulos: true });
     const t = textoDoResumo(nulo);
     expect(t).not.toMatch(/\b0\b/);
-    expect(t).toMatch(/Vigiando — moedas/);
-    expect(t).toMatch(/Para você conferir: —\./);
-    expect(partesDoResumo(nulo).flat().filter((p) => typeof p !== 'string').every((p) => p.v === '—')).toBe(true);
+    expect(t).toMatch(/Moedas vigiadas \(.*\): —\./);
+    expect(t).toMatch(/Para você conferir \(.*\): —\./);
+    expect(linhasDosNumeros(nulo).every((l) => l.valor === '—')).toBe(true);
   });
   it('pendentes nulos (falha ao carregar a verificação) viram "—" mesmo com o resto carregado', () => {
-    expect(textoDoResumo(resumoNumerico({ ativos, sinais, operacoes, pendentes: null, agoraMs: AGORA }))).toMatch(/Para você conferir: —\./);
+    expect(textoDoResumo(resumoNumerico({ ativos, sinais, operacoes, pendentes: null, agoraMs: AGORA }))).toMatch(/Para você conferir \(.*\): —\./);
+  });
+});
+
+describe('os 3 contadores grandes do topo', () => {
+  const ativos = [ativo('a1', 'BTCUSDT'), ativo('a2', 'ETHUSDT')];
+  const sinais = [sinal({ id: '1', asset_id: 'a1', symbol: 'BTCUSDT' }), sinal({ id: '2', asset_id: 'a2', symbol: 'ETHUSDT', created_date: new Date(AGORA - 30 * H).toISOString() })];
+  it('operações abertas, avisos novos hoje e moedas vigiadas', () => {
+    const resumo = resumoNumerico({ ativos, sinais, operacoes: [opBuy()], pendentes: 0, agoraMs: AGORA });
+    expect(contadoresDoTopo({ resumo })).toEqual([
+      { id: 'ops', valor: '1', rotulo: 'operação aberta' },
+      { id: 'hoje', valor: '1', rotulo: 'aviso novo hoje' },
+      { id: 'moedas', valor: '2', rotulo: 'moedas vigiadas' },
+    ]);
+    // `opsAbertas` de fora inclui a operação de moeda desativada, que não tem linha
+    expect(contadoresDoTopo({ resumo, opsAbertas: 2 })[0]).toEqual({ id: 'ops', valor: '2', rotulo: 'operações abertas' });
+  });
+  it('carregando ou com falha de carga: "—" nos três, nunca "0"', () => {
+    const resumo = resumoNumerico({ ativos: [], sinais: [], operacoes: [], pendentes: null, agoraMs: AGORA, nulos: true });
+    expect(contadoresDoTopo({ resumo, opsAbertas: null }).map((c) => c.valor)).toEqual(['—', '—', '—']);
   });
 });
 
@@ -319,6 +354,10 @@ describe('formatadores e detalhes', () => {
     expect(haQuanto(AGORA - 5 * 60000, AGORA)).toBe('há 5 min');
     expect(duracao(26 * H)).toBe('1 dia e 2 h');
     expect(duracao(4 * H)).toBe('4 h');
+    expect(duracaoCurta(26 * H)).toBe('1d 2h');
+    expect(duracaoCurta(48 * H)).toBe('2d');
+    expect(duracaoCurta(35 * 60000)).toBe('35 min');
+    expect(duracaoCurta(null)).toBeNull();
   });
   it('resultado em aberto em % e em R', () => {
     const { pct, r } = resultadoEmAberto(opBuy(), 105); // entrada 100, risco 5%
@@ -329,7 +368,7 @@ describe('formatadores e detalhes', () => {
   it('frase de operação de venda perdendo', () => {
     const venda = opBuy({ side: 'SELL', entry_price: 100, initial_stop: 105, current_stop: 105, tp1: 92.5, tp2: 85 });
     const { frase } = fraseDaMoeda({ simbolo: 'BTC', op: venda, preco: 101, perto: false, qualidade: { status: 'ok' } }, AGORA);
-    expect(frase).toMatch(/vendido \(aposta na queda\), perdendo 1,00% desde a entrada/);
+    expect(frase).toMatch(/vendido \(aposta na queda\), perdendo\./);
   });
   it('resumos de uma linha das barras recolhidas', () => {
     expect(resumoDaAgenda(null, AGORA)).toMatch(/indisponível/);
@@ -402,5 +441,218 @@ describe('opsSemLinha e a frase de estado (operação aberta em moeda desativada
     const r = fraseDeEstado({ monitoradas: 1, linhas: [], opsExtras: extras });
     expect(r.texto).toMatch(/2 operações abertas/);
     expect(r.texto).toMatch(/2 delas são de moedas desativadas em Ativos/);
+  });
+});
+
+// ───────────────────────── Ronda v2 ─────────────────────────
+
+describe('lembrete (sinais para conferir) × atenção: nunca se misturam', () => {
+  const linhaOp = (extra = {}) => ({ op: opBuy(), perto: false, preco: 103, simbolo: 'BTC', ...extra });
+  it('a frase de estado fica "Tudo em ordem" e o lembrete vai numa frase à parte, sem alarme', () => {
+    const r = fraseDeEstado({ monitoradas: 6, linhas: [linhaOp(), linhaOp()], paraConferir: 4 });
+    expect(r.tom).toBe('ok');
+    expect(r.texto).toBe('Tudo em ordem. 2 operações abertas, nenhuma exige ação.');
+    expect(r.lembrete).toBe('4 sinais esperam a sua conferência (só lembrete).');
+    expect(r.texto).not.toMatch(/conferência|conferir/);
+  });
+  it('singular, zero e desconhecido', () => {
+    expect(frasePraConferir(1)).toMatch(/^1 sinal espera a sua conferência/);
+    expect(frasePraConferir(0)).toBeNull();
+    expect(frasePraConferir(null)).toBeNull();
+    expect(fraseDeEstado({ monitoradas: 6, linhas: [linhaOp()], paraConferir: null }).lembrete).toBeNull();
+  });
+  it('o lembrete nunca vira atenção: com operação perto do stop, o tom é de atenção só por causa do stop', () => {
+    const r = fraseDeEstado({ monitoradas: 6, linhas: [linhaOp({ perto: true, preco: 96 })], paraConferir: 4 });
+    expect(r.tom).toBe('atencao');
+    expect(r.texto).not.toMatch(/conferência/);
+    expect(r.lembrete).toMatch(/4 sinais/);
+  });
+  it('com erro de carga ou carregando não diz nada sobre lembretes', () => {
+    expect(fraseDeEstado({ erro: true, paraConferir: 4 }).lembrete).toBeNull();
+    expect(fraseDeEstado({ carregando: true, paraConferir: 4 }).lembrete).toBeNull();
+  });
+  it('sinais para conferir NÃO entram na lista de atenção', () => {
+    const itens = itensDeAtencao({ linhas: [], opsExtras: [], ativos: [ativo('a1', 'BTCUSDT')], agoraMs: AGORA });
+    expect(itens).toEqual([]);
+  });
+});
+
+describe('itensDeAtencao (só o que exige olhar)', () => {
+  const ativos = [ativo('a1', 'BTCUSDT'), ativo('a2', 'ETHUSDT', { last_scan_at: new Date(AGORA - 5 * H).toISOString() }), ativo('a3', 'SOLUSDT', { scan_status: 'error', scan_error_since: new Date(AGORA - 10 * 60000).toISOString() }), ativo('a4', 'LINKUSDT', { last_scan_at: null })];
+  it('lista: operação perto do stop, operação sem cotação, dado atrasado, scan falhando e moeda sem leitura (nessa ordem)', () => {
+    const linhas = [
+      { op: opBuy({ id: 'o1' }), perto: true, preco: 95.5, simbolo: 'BTC' },
+      { op: opBuy({ id: 'o2', symbol: 'XRPUSDT' }), perto: false, preco: null, simbolo: 'XRP' },
+    ];
+    const itens = itensDeAtencao({ linhas, opsExtras: [], ativos, agoraMs: AGORA });
+    expect(itens.map((i) => i.tipo)).toEqual(['stop', 'cotacao', 'dados', 'dados', 'dados']);
+    expect(itens[0].texto).toMatch(/^BTC: o preço está perto do stop \(\$95,0000\), a 0,5% do preço/);
+    expect(itens[1].texto).toBe('XRP: sem cotação ao vivo agora, então não dá para conferir o stop.');
+    expect(itens[2].texto).toMatch(/^ETH: dados atrasados \(último scan há 5 h\)/);
+    expect(itens[3].texto).toMatch(/^SOL: o scan está falhando/);
+    expect(itens[4].texto).toBe('LINK: ainda sem nenhuma leitura.');
+  });
+  it('conta também a operação de moeda desativada (opsExtras)', () => {
+    const extras = opsSemLinha({ opsAtivas: [opBuy()], ativos: [], precos: { BTCUSDT: 95.5 } });
+    expect(itensDeAtencao({ linhas: [], opsExtras: extras, ativos: [], agoraMs: AGORA }).map((i) => i.tipo)).toEqual(['stop']);
+  });
+  it('tudo em dia e longe do stop: lista vazia (o painel nem aparece)', () => {
+    expect(itensDeAtencao({ linhas: [{ op: opBuy(), perto: false, preco: 103, simbolo: 'BTC' }], opsExtras: [], ativos: [ativo('a1', 'BTCUSDT')], agoraMs: AGORA })).toEqual([]);
+  });
+});
+
+describe('risco da carteira (uma linha)', () => {
+  const venda = (extra = {}) => opBuy({ id: 'v', side: 'SELL', symbol: 'ETHUSDT', entry_price: 100, initial_stop: 105, current_stop: 105, tp1: 92.5, tp2: 85, ...extra });
+  it('soma o R em aberto de cada operação (compra e venda), com cotação vigente de todas', () => {
+    const c = riscoDaCarteira({ ops: [opBuy(), venda()], precos: { BTCUSDT: 105, ETHUSDT: 97.5 } }); // +1 R e +0,5 R
+    expect(c.n).toBe(2);
+    expect(c.somaR).toBeCloseTo(1.5);
+    expect(c.faltam).toEqual([]);
+    expect(textoRiscoDaCarteira(c)).toBe('Em aberto: +1,5 R em 2 operações (soma do R de cada uma; R = quantas vezes o risco inicial; bruto, sem taxas).');
+  });
+  it('R negativo usa o sinal de menos de verdade', () => {
+    const c = riscoDaCarteira({ ops: [opBuy()], precos: { BTCUSDT: 97.5 } });
+    expect(textoRiscoDaCarteira(c)).toMatch(/^Em aberto: −0,5 R em 1 operação /);
+  });
+  it('faltando a cotação de UMA operação, a soma vira "—" e a frase diz de quem falta', () => {
+    const c = riscoDaCarteira({ ops: [opBuy(), venda()], precos: { BTCUSDT: 105, ETHUSDT: null } });
+    expect(c.somaR).toBeNull();
+    expect(c.faltam).toEqual(['ETH']);
+    expect(textoRiscoDaCarteira(c)).toBe('Em aberto: — em 2 operações (falta a cotação ao vivo de ETH para somar).');
+  });
+  it('sem operação aberta não há linha; operação encerrada não conta', () => {
+    expect(textoRiscoDaCarteira(riscoDaCarteira({ ops: [], precos: {} }))).toBeNull();
+    expect(riscoDaCarteira({ ops: [opBuy({ status: 'STOP_HIT' })], precos: { BTCUSDT: 100 } }).n).toBe(0);
+  });
+});
+
+describe('colunasDaOperacao e as 3 frases da linha aberta', () => {
+  it('resultado, stop, alvo 1 e tempo aberta', () => {
+    const c = colunasDaOperacao(opBuy(), 103, AGORA);
+    expect(c.pct).toBeCloseTo(3);
+    expect(c.r).toBeCloseTo(0.6);
+    expect(c.tom).toBe('ganho');
+    expect(c.stop).toMatchObject({ preco: 95, postura: 'risk', nota: 'perda máx. 5,00%' });
+    expect(c.alvo1).toMatchObject({ preco: 107.5, saiu: false });
+    expect(c.aberta).toBe('4 h');
+  });
+  it('stop que já protege lucro e alvo 1 que já saiu', () => {
+    const op = opBuy({ status: 'RUNNER_ACTIVE', current_stop: 102, tp1_hit: true });
+    const c = colunasDaOperacao(op, 108, AGORA);
+    expect(c.stop.postura).toBe('locked');
+    expect(c.stop.nota).toMatch(/^protege \+/);
+    expect(c.alvo1.saiu).toBe(true);
+  });
+  it('sem cotação vigente, resultado e R viram nulos (a tela mostra "—")', () => {
+    const c = colunasDaOperacao(opBuy(), null, AGORA);
+    expect(c.pct).toBeNull();
+    expect(c.r).toBeNull();
+    expect(c.tom).toBe('neutro');
+  });
+  it('as 3 frases: ganhando/perdendo, onde encerra com perda e onde realiza lucro — sem "R"', () => {
+    const f = tresFrasesDaOperacao(opBuy(), 103);
+    expect(f.map((x) => x.chave)).toEqual(['resultado', 'perda', 'lucro']);
+    expect(f[0].texto).toBe('Está ganhando 3,00% desde a entrada ($100,00 → $103,00).');
+    expect(f[1].texto).toBe('Se o preço cair até o stop ($95,0000), a perda fica em 5,00%.');
+    expect(f[2].texto).toBe('O alvo 1 está em $107,50 (realiza parte do lucro) e o alvo 2 em $115,00.');
+    expect(f.every((x) => !/\bR\b/.test(x.texto))).toBe(true);
+  });
+  it('venda: o preço "sobe" até o stop; alvo 1 que já saiu; sem cotação não inventa ganho', () => {
+    const venda = opBuy({ side: 'SELL', entry_price: 100, initial_stop: 105, current_stop: 105, tp1: 92.5, tp2: 85, tp1_hit: true, status: 'RUNNER_ACTIVE' });
+    const f = tresFrasesDaOperacao(venda, null);
+    expect(f[0].texto).toMatch(/Sem cotação ao vivo/);
+    expect(tresFrasesDaOperacao(venda, 98)[1].texto).toMatch(/Se o preço subir até o stop/);
+    expect(f[2].texto).toBe('O alvo 1 ($92,5000) já saiu: 50% da posição foi realizada e 50% segue aberta (runner). O alvo 2 está em $85,0000.');
+    expect(tresFrasesDaOperacao({ ...venda, partial_percent: 100, runner_percent: 0 }, 98)[2].texto).toMatch(/fechou a operação inteira/);
+  });
+  it('stop na entrada e stop que protege lucro', () => {
+    expect(tresFrasesDaOperacao(opBuy({ current_stop: 100 }), 102)[1].texto).toBe('O stop ($100,00) está na entrada: se o preço voltar até ele, a operação fecha sem perda.');
+    expect(tresFrasesDaOperacao(opBuy({ current_stop: 102 }), 106)[1].texto).toMatch(/já protege o lucro.*fecha com \+2,00%/);
+  });
+});
+
+describe('empilharIntervalos e desfechoDaOperacao', () => {
+  it('reaproveita a linha quando não há sobreposição e abre outra quando há', () => {
+    const r = empilharIntervalos([{ id: 'a', ini: 0, fim: 100 }, { id: 'b', ini: 50, fim: 120 }, { id: 'c', ini: 130, fim: 200 }], 8);
+    expect(r.find((i) => i.id === 'a').linha).toBe(0);
+    expect(r.find((i) => i.id === 'b').linha).toBe(1);
+    expect(r.find((i) => i.id === 'c').linha).toBe(0);
+  });
+  it('respeita a folga entre dois itens da mesma linha', () => {
+    const r = empilharIntervalos([{ id: 'a', ini: 0, fim: 100 }, { id: 'b', ini: 104, fim: 150 }], 8);
+    expect(r.find((i) => i.id === 'b').linha).toBe(1);
+  });
+  it('desfecho em palavras: stop, alvo, invalidada, à mão e pelo motor', () => {
+    expect(desfechoDaOperacao({ status: 'STOP_HIT' })).toEqual({ chave: 'stop', texto: 'stop' });
+    expect(desfechoDaOperacao({ status: 'STOP_HIT', tp1_hit: true }).texto).toBe('stop (depois do alvo 1)');
+    expect(desfechoDaOperacao({ status: 'TP2_HIT' })).toEqual({ chave: 'alvo', texto: 'alvo 2' });
+    expect(desfechoDaOperacao({ status: 'INVALIDATED' })).toEqual({ chave: 'invalidada', texto: 'invalidada' });
+    expect(desfechoDaOperacao({ status: 'CLOSED' })).toEqual({ chave: 'mao', texto: 'encerrada à mão' });
+    expect(desfechoDaOperacao({ status: 'CLOSED', closed_reason: 'TIME_STOP' }).chave).toBe('motor');
+    expect(desfechoDaOperacao({ status: 'CLOSED', closed_reason: 'TP1_FULL' }).chave).toBe('alvo');
+  });
+});
+
+describe('faixa da vigília com operações encerradas e "alvo 1 realizado"', () => {
+  const enc = (extra = {}) => opBuy({ id: 'e1', symbol: 'SOLUSDT', status: 'STOP_HIT', side: 'SELL', created_date: new Date(AGORA - 10 * H).toISOString(), closed_at: new Date(AGORA - 4 * H).toISOString(), ...extra });
+  const faixa = montarFaixa({
+    agoraMs: AGORA,
+    operacoes: [
+      opBuy({ status: 'RUNNER_ACTIVE', created_date: new Date(AGORA - 8 * H).toISOString(), tp1_hit: true, tp1_hit_real_time: new Date(AGORA - 3 * H).toISOString() }),
+      enc(),
+      enc({ id: 'e2', closed_at: new Date(AGORA - 30 * H).toISOString(), created_date: new Date(AGORA - 40 * H).toISOString() }), // terminou fora da janela
+      enc({ id: 'e3', status: 'TP2_HIT', tp1_hit: true, tp1_hit_at: new Date(AGORA - 8 * H).toISOString() }),
+    ],
+  });
+  it('as encerradas dentro da janela viram barra que termina no instante do encerramento, com o desfecho', () => {
+    expect(faixa.encerradas.map((b) => b.id)).toEqual(['e1', 'e3']);
+    const e1 = faixa.encerradas[0];
+    expect(e1.desfecho).toEqual({ chave: 'stop', texto: 'stop' });
+    expect(e1.atePct).toBeCloseTo(50 - (4 / 48) * 100);
+    expect(e1.dePct).toBeCloseTo(50 - (10 / 48) * 100);
+    expect(e1.lado).toBe('venda');
+    expect(faixa.encerradas[1].desfecho.chave).toBe('alvo');
+  });
+  it('a que terminou antes da janela não é desenhada; a aberta não entra em "encerradas"', () => {
+    expect(faixa.encerradas.some((b) => b.id === 'e2')).toBe(false);
+    expect(faixa.barras).toHaveLength(1);
+    expect(faixa.barras[0].desfecho).toBeUndefined();
+  });
+  it('"alvo 1 realizado" vira marca na barra, na hora real do alvo, só dentro da barra', () => {
+    const b = faixa.barras[0];
+    expect(b.tp1).toBe(true);
+    expect(b.tp1Ms).toBe(AGORA - 3 * H);
+    expect(b.tp1Pct).toBeCloseTo(50 - (3 / 48) * 100);
+    // sem hora, o alvo 1 conta como realizado mas não ganha posição inventada
+    const sem = montarFaixa({ agoraMs: AGORA, operacoes: [opBuy({ tp1_hit: true })] }).barras[0];
+    expect(sem.tp1).toBe(true);
+    expect(sem.tp1Pct).toBeNull();
+    // alvo 1 anterior à abertura da operação não é desenhado
+    expect(montarFaixa({ agoraMs: AGORA, operacoes: [opBuy({ tp1_hit: true, tp1_hit_at: new Date(AGORA - 9 * H).toISOString() })] }).barras[0].tp1Pct).toBeNull();
+  });
+  it('o resumo em texto cita as encerradas e o alvo 1 realizado', () => {
+    expect(faixa.resumoTexto).toMatch(/alvo 1 já realizado/);
+    expect(faixa.resumoTexto).toMatch(/2 operações encerradas nas últimas 24 horas: SOL \(venda, terminou em stop há 4 h\), SOL \(venda, terminou em alvo 2/);
+    expect(faixa.resumoCurto).toMatch(/2 encerradas/);
+  });
+});
+
+describe('operação aberta de moeda desativada ganha linha (o risco dela não some da lista)', () => {
+  const extras = opsSemLinha({ opsAtivas: [opBuy()], ativos: [ativo('a2', 'ETHUSDT')], precos: { BTCUSDT: 103 } });
+  const linhas = linhasDeOpsSemMoeda({ opsExtras: extras, precos: { BTCUSDT: 103 }, agoraMs: AGORA });
+  it('uma linha por operação sem moeda, com a moeda marcada como desativada e a frase dizendo isso', () => {
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0].ativo).toMatchObject({ symbol: 'BTCUSDT', is_active: false, desativada: true });
+    expect(linhas[0].op).toBeTruthy();
+    expect(linhas[0].frase).toMatch(/^BTC — comprado \(aposta na alta\), ganhando\..*Moeda desativada em Ativos\.$/);
+    expect(linhas[0].urgencia).toBe(URGENCIA.OPERACAO_ABERTA);
+  });
+  it('perto do stop também vale para essa linha, e moeda desativada nunca vira "dado atrasado"', () => {
+    const perto = linhasDeOpsSemMoeda({ opsExtras: opsSemLinha({ opsAtivas: [opBuy()], ativos: [], precos: { BTCUSDT: 95.5 } }), precos: { BTCUSDT: 95.5 }, agoraMs: AGORA });
+    expect(perto[0].perto).toBe(true);
+    expect(perto[0].frase).not.toMatch(/dados desta moeda/);
+  });
+  it('sem operação sem moeda, não há linha extra', () => {
+    expect(linhasDeOpsSemMoeda({ opsExtras: [], agoraMs: AGORA })).toEqual([]);
   });
 });

@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
-import { ShieldCheck, TriangleAlert, Loader, CloudOff, Eye } from 'lucide-react';
-import { fraseDeEstado, partesDoResumo } from './ronda';
-import { summarizeDataHealth } from '@/lib/assetDataQuality';
-import { formatAge } from '@/lib/assetDataQuality';
+import React, { useId, useState } from 'react';
+import { ShieldCheck, TriangleAlert, Loader, CloudOff, Eye, ChevronDown } from 'lucide-react';
+import { fraseDeEstado, contadoresDoTopo, linhasDosNumeros } from './ronda';
+import { summarizeDataHealth, formatAge } from '@/lib/assetDataQuality';
 
 const ICONES = {
   ok: ShieldCheck,
@@ -13,17 +12,18 @@ const ICONES = {
 };
 
 /**
- * A frase do topo: responde "preciso fazer algo agora?" em linguagem simples. O texto vem de `fraseDeEstado` (função pura,
- * testada). Embaixo, uma linha com o último scan e o resumo numérico (texto corrido, sem cara de botão).
+ * O topo da tela: a frase de estado (responde "preciso fazer algo agora?"), os 3 contadores grandes, a linha de risco da carteira e o
+ * "Ver os números" (recolhido, com as definições em linguagem simples). O texto da frase vem de `fraseDeEstado` (função pura, testada).
+ * O LEMBRETE dos sinais para conferir é uma frase à parte, sem alarme: nunca disputa a atenção com o estado.
  */
-export default function FraseDeEstado({ entrada, resumo, ativos, agoraMs, onTentarDeNovo, desktop = true }) {
-  // No celular o resumo em números começa recolhido (para a frase, a atenção e a faixa aparecerem logo); no computador fica sempre aberto.
-  const [resumoAberto, setResumoAberto] = useState(false);
-  const mostraResumo = desktop || resumoAberto;
-  const { tom, texto } = fraseDeEstado(entrada);
+export default function FraseDeEstado({ entrada, resumo, ativos, agoraMs, onTentarDeNovo, opsAbertas, carteiraTexto, onVerLembretes }) {
+  const [numerosAbertos, setNumerosAbertos] = useState(false);
+  const idNumeros = useId();
+  const { tom, texto, lembrete } = fraseDeEstado(entrada);
   const Icone = ICONES[tom] ?? Eye;
   const saude = summarizeDataHealth(ativos, agoraMs);
   const incerto = entrada.carregando || entrada.erro;
+  const contadores = contadoresDoTopo({ opsAbertas, resumo });
 
   let scan = null;
   if (!incerto && saude.status !== 'empty') {
@@ -36,28 +36,53 @@ export default function FraseDeEstado({ entrada, resumo, ativos, agoraMs, onTent
     <div className="ronda-estado-corpo" data-tom={tom}>
       <div className="ronda-frase-linha">
         <span className="ronda-frase-icone" aria-hidden="true">
-          <Icone className={tom === 'carregando' ? 'ronda-gira' : ''} size={26} strokeWidth={2} />
+          <Icone className={tom === 'carregando' ? 'ronda-gira' : ''} size={24} strokeWidth={2} />
         </span>
-        <p className="ronda-frase" role="status" aria-live="polite">{texto}</p>
+        <div className="ronda-frase-textos" role="status" aria-live="polite">
+          <p className="ronda-frase">{texto}</p>
+          {lembrete && (
+            <p className="ronda-lembrete" data-testid="ronda-lembrete">
+              {lembrete}{' '}
+              {onVerLembretes && <button type="button" className="ronda-link ronda-link-botao" onClick={onVerLembretes}>Ver os sinais</button>}
+            </p>
+          )}
+        </div>
       </div>
       {tom === 'erro' && (
         <button type="button" className="ronda-botao" onClick={onTentarDeNovo}>Tentar de novo</button>
       )}
-      <p className="ronda-apoio">
-        {scan ? `${scan} ` : ''}Este painel só informa: nenhuma ordem real é enviada à corretora.
-      </p>
-      {!desktop && (
-        <button type="button" className="ronda-botao" aria-expanded={resumoAberto} aria-controls="ronda-resumo" onClick={() => setResumoAberto((v) => !v)}>
-          {resumoAberto ? 'Esconder o resumo em números' : 'Ver o resumo em números'}
-        </button>
-      )}
-      <p id="ronda-resumo" className="ronda-resumo" data-testid="ronda-resumo" hidden={!mostraResumo}>
-        {partesDoResumo(resumo).map((frase, i) => (
-          <React.Fragment key={i}>
-            {frase.map((p, j) => (typeof p === 'string' ? p : <strong key={j} className="ronda-numero">{p.v}</strong>))}{' '}
-          </React.Fragment>
+
+      <ul className="ronda-contadores" aria-label="Resumo em três números">
+        {contadores.map((c) => (
+          <li key={c.id} className="ronda-contador" data-testid={`ronda-contador-${c.id}`}>
+            <span className="ronda-contador-valor ronda-numero">{c.valor}</span>
+            <span className="ronda-contador-rotulo">{c.rotulo}</span>
+          </li>
         ))}
-      </p>
+      </ul>
+
+      <div className="ronda-estado-rodape">
+        <div className="ronda-estado-rodape-textos">
+          {carteiraTexto && <p className="ronda-carteira" data-testid="ronda-carteira">{carteiraTexto}</p>}
+          <p className="ronda-apoio">{scan ? `${scan} ` : ''}Só informa: nenhuma ordem real é enviada.</p>
+        </div>
+        <button type="button" className="ronda-botao ronda-botao-leve" aria-expanded={numerosAbertos} aria-controls={idNumeros} onClick={() => setNumerosAbertos((v) => !v)}>
+          Ver os números
+          <ChevronDown size={16} aria-hidden="true" className="ronda-chevron" data-aberto={numerosAbertos ? 'sim' : 'nao'} />
+        </button>
+      </div>
+
+      <dl id={idNumeros} className="ronda-numeros" data-testid="ronda-resumo" hidden={!numerosAbertos}>
+        {linhasDosNumeros(resumo).map((l) => (
+          <div key={l.id} className="ronda-numeros-linha">
+            <dt>{l.termo}</dt>
+            <dd>
+              <strong className="ronda-numero">{l.valor}</strong>{l.nomes ? ` ${l.nomes}` : ''}
+              <span className="ronda-nota">{l.explicacao}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

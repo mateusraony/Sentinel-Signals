@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Swords, Radar, Loader, Search, ChevronsDown, ChevronsUp } from 'lucide-react';
+import { Swords, Search, ChevronsDown, ChevronsUp } from 'lucide-react';
 import '@fontsource/ibm-plex-serif/latin-400.css';
 import '@fontsource/ibm-plex-serif/latin-600.css';
 import '@/components/dashboard-novo/tokens.css';
@@ -30,15 +30,14 @@ import CorrelationWidget from '@/components/dashboard/CorrelationWidget';
 import { useMarketContext } from '@/hooks/useMarketContext';
 import { isBandEnabled } from '@/lib/marketContextBand';
 import { useDadosRonda } from '@/components/dashboard-novo/useDadosRonda';
-import { useEscanearAgora } from '@/components/dashboard-novo/useEscanearAgora';
 import {
   construirLinhas, ordenarLinhas, filtrarLinhas, montarFaixa, resumoNumerico, opsSemLinha, STATUS_ATIVOS,
-  resumoDosAvisos, resumoDaAgenda, resumoDoDesempenho,
+  resumoDosAvisos, resumoDaAgenda, resumoDoDesempenho, itensDeAtencao, linhasDeOpsSemMoeda, riscoDaCarteira, textoRiscoDaCarteira,
 } from '@/components/dashboard-novo/ronda';
 import FraseDeEstado from '@/components/dashboard-novo/FraseDeEstado';
 import Vigilia from '@/components/dashboard-novo/Vigilia';
 import ListaSituacao from '@/components/dashboard-novo/ListaSituacao';
-import PainelAtencao from '@/components/dashboard-novo/PainelAtencao';
+import PainelLateral from '@/components/dashboard-novo/PainelLateral';
 import BarraRecolhivel from '@/components/dashboard-novo/Recolhidos';
 import SeletorTema, { TEMAS } from '@/components/dashboard-novo/SeletorTema';
 
@@ -56,10 +55,9 @@ function lerTemaInicial() {
   return 'grafite';
 }
 
-/** `true` a partir de 1024 px (computador). Sem matchMedia (testes), assume computador. */
-function useComputador() {
-  const consulta = '(min-width: 1024px)';
-  const [ok, setOk] = useState(() => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(consulta).matches : true));
+/** Segue uma media query (`true` quando ela vale). Sem matchMedia (testes), usa `padrao`. */
+function useConsulta(consulta, padrao) {
+  const [ok, setOk] = useState(() => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(consulta).matches : padrao));
   useEffect(() => {
     if (!window.matchMedia) return undefined;
     const m = window.matchMedia(consulta);
@@ -67,12 +65,8 @@ function useComputador() {
     ler();
     m.addEventListener?.('change', ler);
     return () => m.removeEventListener?.('change', ler);
-  }, []);
+  }, [consulta]);
   return ok;
-}
-
-function dataPorExtenso(ms) {
-  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
 }
 
 const FILTROS_LADO = [
@@ -100,9 +94,10 @@ export default function DashboardNovo() {
   };
 
   const agoraMs = useNow(30 * 1000);
-  const computador = useComputador();
+  // Duas colunas só a partir de 1180 px (a coluna da direita tem 300 px); abaixo de 720 px a faixa da vigília vira a versão compacta do celular.
+  const computador = useConsulta('(min-width: 1180px)', true);
+  const celular = useConsulta('(max-width: 719px)', false);
   const dados = useDadosRonda();
-  const { escanear, escaneando, progresso } = useEscanearAgora();
 
   const [busca, setBusca] = useState('');
   const [filtroLado, setFiltroLado] = useState('all');
@@ -110,7 +105,7 @@ export default function DashboardNovo() {
   const [ordem, setOrdem] = useState('urgencia');
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [abertas, setAbertas] = useState(() => new Set());
-  const [atencaoRecolhida, setAtencaoRecolhida] = useState(true);
+  const [lembretesAbertos, setLembretesAbertos] = useState(false);
   const [ativoSelecionado, setAtivoSelecionado] = useState(null);
   const [comparar, setComparar] = useState(false);
   const [compararA, setCompararA] = useState(null);
@@ -143,9 +138,16 @@ export default function DashboardNovo() {
     () => construirLinhas({ ativos, estados, sinais, operacoes: opsAtivas, precos, agoraMs }),
     [ativos, estados, sinais, opsAtivas, precos, agoraMs],
   );
+  const opsExtras = useMemo(() => opsSemLinha({ opsAtivas, ativos, precos }), [opsAtivas, ativos, precos]);
+  // A lista também mostra a operação aberta de moeda desativada em Ativos (o risco dela não pode sumir da tela). A frase de estado
+  // e o "Precisa de atenção" contam essas operações à parte (`opsExtras`), por isso usam `linhasTodas`, sem elas.
+  const linhasExtras = useMemo(
+    () => linhasDeOpsSemMoeda({ opsExtras, estados, sinais, precos, agoraMs }),
+    [opsExtras, estados, sinais, precos, agoraMs],
+  );
   const linhas = useMemo(
-    () => ordenarLinhas(filtrarLinhas(linhasTodas, { busca, lado: filtroLado, tf: filtroTf }), ordem),
-    [linhasTodas, busca, filtroLado, filtroTf, ordem],
+    () => ordenarLinhas(filtrarLinhas([...linhasTodas, ...linhasExtras], { busca, lado: filtroLado, tf: filtroTf }), ordem),
+    [linhasTodas, linhasExtras, busca, filtroLado, filtroTf, ordem],
   );
 
   const dadosAtrasados = useMemo(
@@ -154,16 +156,20 @@ export default function DashboardNovo() {
   );
 
   const pendentes = dados.tarefasCarregando || dados.tarefasErro ? null : tarefas.filter((t) => t.status === 'pending').length;
+  const ativosEmDia = useMemo(
+    () => ativos.filter((a) => assetDataQuality(a, agoraMs).status === 'ok').length,
+    [ativos, agoraMs],
+  );
   const resumo = useMemo(
-    () => resumoNumerico({ ativos, sinais, operacoes, pendentes, agoraMs, nulos: incerto }),
-    [ativos, sinais, operacoes, pendentes, agoraMs, incerto],
+    () => resumoNumerico({ ativos, sinais, operacoes, pendentes, agoraMs, nulos: incerto, ativosEmDia }),
+    [ativos, sinais, operacoes, pendentes, agoraMs, incerto, ativosEmDia],
   );
 
   // A agenda de eventos (a mesma que a faixa de eventos do Dashboard atual usa; mesma chave de consulta, cache compartilhado).
   const { events: eventos, isLoading: agendaCarregando } = useMarketContext({ enabled: isBandEnabled() });
   const faixa = useMemo(
-    () => montarFaixa({ agoraMs, sinais, operacoes: opsAtivas, eventos, ativos }),
-    [agoraMs, sinais, opsAtivas, eventos, ativos],
+    () => montarFaixa({ agoraMs, sinais, operacoes, eventos, ativos }),
+    [agoraMs, sinais, operacoes, eventos, ativos],
   );
 
   const drawerAsset = ativoSelecionado ? (ativos.find((a) => a.id === ativoSelecionado.id) ?? ativoSelecionado) : null;
@@ -180,8 +186,6 @@ export default function DashboardNovo() {
   const filtrosAtivos = busca !== '' || filtroLado !== 'all' || filtroTf !== 'all' || ordem !== 'urgencia';
   const contagemLista = dados.ativosCarregando || dados.ativosErro ? '—' : String(linhas.length);
 
-  const opsExtras = useMemo(() => opsSemLinha({ opsAtivas, ativos, precos }), [opsAtivas, ativos, precos]);
-
   const entradaEstado = {
     carregando: dados.carregando,
     erro: dados.erro,
@@ -189,6 +193,22 @@ export default function DashboardNovo() {
     linhas: linhasTodas,
     dadosAtrasados,
     opsExtras,
+    paraConferir: pendentes,
+  };
+
+  // "Precisa de atenção" só existe quando algo exige olhar; os sinais para conferir são lembrete e ficam de fora.
+  const itensAtencao = useMemo(
+    () => (incerto ? [] : itensDeAtencao({ linhas: linhasTodas, opsExtras, ativos, agoraMs })),
+    [incerto, linhasTodas, opsExtras, ativos, agoraMs],
+  );
+  // Risco da carteira (uma linha): só com cotação vigente de todas as operações abertas; senão "—".
+  const carteiraTexto = useMemo(
+    () => (incerto ? null : textoRiscoDaCarteira(riscoDaCarteira({ ops: opsAtivas, precos }))),
+    [incerto, opsAtivas, precos],
+  );
+  const verLembretes = () => {
+    setLembretesAbertos(true);
+    setTimeout(() => document.getElementById('ronda-conferir')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   };
 
   return (
@@ -225,17 +245,13 @@ export default function DashboardNovo() {
       <div className="ronda-pagina">
         <header className="ronda-topo">
           <div className="ronda-topo-titulo">
-            <h1 className="ronda-h1">Ronda</h1>
-            <p className="ronda-nota">{dataPorExtenso(agoraMs)} em Brasília. Painel de vigília dos sinais de cripto.</p>
+            <h1 className="ronda-h1">Início</h1>
+            <p className="ronda-nota">Ronda · painel de vigília dos sinais</p>
           </div>
           <div className="ronda-topo-acoes">
             <SeletorTema tema={tema} onMudar={mudarTema} />
             <button type="button" className="ronda-botao" aria-haspopup="dialog" onClick={() => setComparar(true)}>
               <Swords size={17} aria-hidden="true" />Comparar
-            </button>
-            <button type="button" className="ronda-botao ronda-botao-forte" onClick={escanear} disabled={escaneando} aria-live="polite">
-              {escaneando ? <Loader size={17} aria-hidden="true" className="ronda-gira" /> : <Radar size={17} aria-hidden="true" />}
-              {escaneando ? `Escaneando ${progresso}` : 'Escanear agora'}
             </button>
           </div>
         </header>
@@ -247,11 +263,21 @@ export default function DashboardNovo() {
 
         <div className="ronda-grade">
           <section className="ronda-estado" aria-label="Estado da ronda">
-            <FraseDeEstado entrada={entradaEstado} resumo={resumo} ativos={ativos} agoraMs={agoraMs} onTentarDeNovo={dados.refazerTudo} desktop={computador} />
+            <FraseDeEstado
+              entrada={entradaEstado}
+              resumo={resumo}
+              ativos={ativos}
+              agoraMs={agoraMs}
+              onTentarDeNovo={dados.refazerTudo}
+              opsAbertas={incerto ? null : opsAtivas.length}
+              carteiraTexto={carteiraTexto}
+              onVerLembretes={verLembretes}
+            />
           </section>
 
-          <aside className="ronda-atencao" aria-label="Precisa de atenção">
-            <PainelAtencao
+          <aside className="ronda-lateral-area" aria-label="Atenção, lembretes e sistema">
+            <PainelLateral
+              itensAtencao={itensAtencao}
               tarefas={tarefas}
               tarefasCarregando={dados.tarefasCarregando}
               tarefasErro={dados.tarefasErro}
@@ -261,19 +287,22 @@ export default function DashboardNovo() {
               ativosErro={dados.ativosErro}
               agoraMs={agoraMs}
               desktop={computador}
-              recolhido={atencaoRecolhida}
-              onAlternar={() => setAtencaoRecolhida((v) => !v)}
+              lembretesAbertos={lembretesAbertos}
+              onAlternarLembretes={() => setLembretesAbertos((v) => !v)}
             />
           </aside>
 
           <section className="ronda-vigilia" aria-label="Faixa da vigília">
-            <Vigilia faixa={faixa} agoraMs={agoraMs} carregando={dados.carregando} erro={dados.erro} />
+            <Vigilia faixa={faixa} agoraMs={agoraMs} carregando={dados.carregando} erro={dados.erro} celular={celular} />
           </section>
 
           <section className="ronda-lista" aria-label="Situação por moeda">
             <div className="ronda-lista-cabeca">
               <h2 className="ronda-secao-titulo">Situação por moeda <span className="ronda-numero">({contagemLista})</span></h2>
               <div className="ronda-lista-controles">
+                <button type="button" className="ronda-botao" aria-expanded={filtrosAbertos} aria-controls="ronda-filtros-corpo" onClick={() => setFiltrosAbertos((v) => !v)}>
+                  <Search size={16} aria-hidden="true" />Buscar e filtrar{filtrosAtivos ? ' (ligado)' : ''}
+                </button>
                 <button type="button" className="ronda-botao" onClick={abrirTudo} disabled={linhas.length === 0 || tudoAberto}>
                   <ChevronsDown size={17} aria-hidden="true" />Abrir tudo
                 </button>
@@ -282,43 +311,41 @@ export default function DashboardNovo() {
                 </button>
               </div>
             </div>
-
-            <div className="ronda-filtros">
-              <button type="button" className="ronda-filtros-botao" aria-expanded={filtrosAbertos} aria-controls="ronda-filtros-corpo" onClick={() => setFiltrosAbertos((v) => !v)}>
-                <Search size={16} aria-hidden="true" />
-                <span>Buscar e filtrar</span>
-                <span className="ronda-nota">
-                  {filtrosAtivos
-                    ? `${busca ? `busca “${busca}”` : ''}${busca && (filtroLado !== 'all' || filtroTf !== 'all') ? ', ' : ''}${filtroLado !== 'all' ? FILTROS_LADO.find((f) => f.id === filtroLado).nome.toLowerCase() : ''}${filtroTf !== 'all' ? `${filtroLado !== 'all' ? ', ' : ''}gráfico ${filtroTf.toUpperCase()}` : ''}${ordem !== 'urgencia' ? `${busca || filtroLado !== 'all' || filtroTf !== 'all' ? ', ' : ''}ordem por ${ordem === 'nota' ? 'nota' : 'prioridade'}` : ''}`
-                    : 'nenhum filtro ligado'}
-                </span>
-              </button>
-              <div id="ronda-filtros-corpo" hidden={!filtrosAbertos} className="ronda-filtros-corpo">
-                <label className="ronda-campo">
-                  <span>Buscar moeda</span>
-                  <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ex.: BTC" />
-                </label>
-                <label className="ronda-campo">
-                  <span>Mostrar</span>
-                  <select value={filtroLado} onChange={(e) => setFiltroLado(e.target.value)}>
-                    {FILTROS_LADO.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
-                  </select>
-                </label>
-                <label className="ronda-campo">
-                  <span>Gráfico</span>
-                  <select value={filtroTf} onChange={(e) => setFiltroTf(e.target.value)}>
-                    {FILTROS_TF.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
-                  </select>
-                </label>
-                <label className="ronda-campo">
-                  <span>Ordem</span>
-                  <select value={ordem} onChange={(e) => setOrdem(e.target.value)}>
-                    <option value="urgencia">Mais urgente primeiro</option>
-                    <option value="nota">Maior nota primeiro</option>
-                    <option value="prioridade">Prioridade alta primeiro</option>
-                  </select>
-                </label>
-              </div>
+            {filtrosAtivos && (
+              <p className="ronda-nota ronda-filtros-resumo">
+                Filtros ligados: {[
+                  busca ? `busca “${busca}”` : null,
+                  filtroLado !== 'all' ? FILTROS_LADO.find((f) => f.id === filtroLado).nome.toLowerCase() : null,
+                  filtroTf !== 'all' ? `gráfico ${filtroTf.toUpperCase()}` : null,
+                  ordem !== 'urgencia' ? `ordem por ${ordem === 'nota' ? 'nota' : 'prioridade'}` : null,
+                ].filter(Boolean).join(', ')}.
+              </p>
+            )}
+            <div id="ronda-filtros-corpo" hidden={!filtrosAbertos} className="ronda-filtros-corpo">
+              <label className="ronda-campo">
+                <span>Buscar moeda</span>
+                <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ex.: BTC" />
+              </label>
+              <label className="ronda-campo">
+                <span>Mostrar</span>
+                <select value={filtroLado} onChange={(e) => setFiltroLado(e.target.value)}>
+                  {FILTROS_LADO.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                </select>
+              </label>
+              <label className="ronda-campo">
+                <span>Gráfico</span>
+                <select value={filtroTf} onChange={(e) => setFiltroTf(e.target.value)}>
+                  {FILTROS_TF.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                </select>
+              </label>
+              <label className="ronda-campo">
+                <span>Ordem</span>
+                <select value={ordem} onChange={(e) => setOrdem(e.target.value)}>
+                  <option value="urgencia">Mais urgente primeiro</option>
+                  <option value="nota">Maior nota primeiro</option>
+                  <option value="prioridade">Prioridade alta primeiro</option>
+                </select>
+              </label>
             </div>
 
             {dados.ativosCarregando ? (
@@ -342,6 +369,7 @@ export default function DashboardNovo() {
                 abertas={abertas}
                 onAlternar={alternar}
                 agoraMs={agoraMs}
+                variacoes={dados.variacoes}
                 onAbrirTecnico={setAtivoSelecionado}
                 operacoesIndisponiveis={dados.operacoesIndisponiveis}
               />
