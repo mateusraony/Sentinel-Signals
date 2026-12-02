@@ -48,7 +48,7 @@ import { useLente, useUltimaVisita, lerLocal, gravarLocal } from '@/components/d
 import Instrumento from '@/components/dashboard-novo/Instrumento';
 import { Gaveta, TudoSobre, ConteudoLembretes } from '@/components/dashboard-novo/Gavetas';
 import { Capitulo, Parte, ListaEncerradas, ConteudoSistema } from '@/components/dashboard-novo/Capitulos';
-import { LenteSwitch, BotaoConferir, MenuOpcoes, TEMAS } from '@/components/dashboard-novo/Cabecalho';
+import { LenteSwitch, BotaoConferir, MenuOpcoes, GrupoChips, TEMAS } from '@/components/dashboard-novo/Cabecalho';
 
 const CHAVE_TEMA = 'sentinel-ronda-tema';
 
@@ -69,7 +69,7 @@ const FILTROS_LADO = [
   { id: 'high', nome: 'Prioridade alta' },
 ];
 const FILTROS_TF = [
-  { id: 'all', nome: 'Todos os gráficos' },
+  { id: 'all', nome: 'Todos' },
   { id: '1h', nome: '1H' },
   { id: '4h', nome: '4H' },
   { id: '1d', nome: '1D' },
@@ -88,6 +88,12 @@ function useConsulta(consulta, padrao) {
   }, [consulta]);
   return ok;
 }
+
+const ORDENS = [
+  { id: 'urgencia', nome: 'Mais urgente' },
+  { id: 'nota', nome: 'Maior nota' },
+  { id: 'prioridade', nome: 'Prioridade alta' },
+];
 
 const ICONES_VEREDITO = { ok: CircleCheck, calmo: Eye, atencao: CircleAlert, erro: CloudOff, carregando: LoaderCircle };
 
@@ -311,8 +317,8 @@ export default function DashboardNovo() {
         aberta={lembretesAbertos}
         onFechar={() => setLembretesAbertos(false)}
         container={raiz}
-        titulo={`Para você conferir (${contagemConferir === null ? '—' : contagemConferir})`}
-        descricao="Sinais fortes esperando o seu aval. É só um lembrete: marcar como visto ou ignorar não muda nenhuma operação."
+        titulo={`Sinais para conferir (${contagemConferir === null ? '—' : contagemConferir})`}
+        descricao="São sinais que o sistema achou e que ainda não viraram operação. Só lembrete; nada é obrigatório. Marcar como visto ou ignorar não muda nenhuma operação."
       >
         <ConteudoLembretes
           tarefas={tarefas}
@@ -359,7 +365,8 @@ export default function DashboardNovo() {
               <button type="button" className="botao botao-texto" onClick={marcarComoVisto}>Marcar como visto</button>
             </p>
           )}
-          {scanTexto && <p className="nota veredito-nota">{scanTexto}<span className="so-largo"> Só informa: nenhuma ordem real é enviada.</span></p>}
+          <p className="veredito-simulado">Operações simuladas pelo painel: nenhum dinheiro real é movido.</p>
+          {scanTexto && <p className="nota veredito-nota">{scanTexto}</p>}
         </section>
 
         <section className="lista" aria-label="Situação por moeda">
@@ -384,26 +391,9 @@ export default function DashboardNovo() {
           )}
           <div id="ronda-filtros-corpo" hidden={!filtrosAbertos} className="filtros-corpo">
             {celular && CAMPO_BUSCA}
-            <label className="campo">
-              <span>Mostrar</span>
-              <select value={filtroLado} onChange={(e) => setFiltroLado(e.target.value)}>
-                {FILTROS_LADO.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
-              </select>
-            </label>
-            <label className="campo">
-              <span>Gráfico</span>
-              <select value={filtroTf} onChange={(e) => setFiltroTf(e.target.value)}>
-                {FILTROS_TF.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
-              </select>
-            </label>
-            <label className="campo">
-              <span>Ordem</span>
-              <select value={ordem} onChange={(e) => setOrdem(e.target.value)}>
-                <option value="urgencia">Mais urgente primeiro</option>
-                <option value="nota">Maior nota primeiro</option>
-                <option value="prioridade">Prioridade alta primeiro</option>
-              </select>
-            </label>
+            <GrupoChips nome="Mostrar" opcoes={FILTROS_LADO} valor={filtroLado} onMudar={setFiltroLado} />
+            <GrupoChips nome="Gráfico" opcoes={FILTROS_TF} valor={filtroTf} onMudar={setFiltroTf} />
+            <GrupoChips nome="Ordem" opcoes={ORDENS} valor={ordem} onMudar={setOrdem} />
           </div>
 
           {dados.ativosCarregando ? (
@@ -496,7 +486,7 @@ export default function DashboardNovo() {
         </div>
 
         <footer className="rodape">
-          <p className="nota">Só informa: nenhuma ordem real é enviada.</p>
+          <p className="nota">O painel só lê e avisa: não envia ordens.</p>
           <button type="button" className="botao botao-texto" onClick={reportarProblema}>Reportar problema</button>
         </footer>
       </div>

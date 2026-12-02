@@ -77,7 +77,6 @@
 .ronda .atualizado { white-space: nowrap; }
 .ronda .cabeca-acoes { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .ronda .lente { display: inline-flex; align-items: center; gap: 8px; }
-.ronda .lente-rotulo { font-size: var(--r-t-mini); color: var(--r-texto-suave); font-weight: 600; }
 .ronda .lente-opcoes { display: inline-flex; border: 1px solid var(--r-controle); border-radius: var(--r-raio-controle); overflow: hidden; }
 .ronda .lente-opcao {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0;
@@ -86,11 +85,6 @@
 .ronda .lente-opcao + .lente-opcao { border-left: 1px solid var(--r-controle); }
 .ronda .lente-opcao[aria-pressed='true'] { background: var(--r-texto); color: var(--r-fundo); }
 .ronda .lente-opcao:focus-visible { border-radius: 0; }
-.ronda .lente-tecla {
-  font: inherit; font-size: 0.75rem; font-weight: 700; min-width: 22px; text-align: center; padding: 1px 6px; border: 1px solid var(--r-controle);
-  border-radius: 5px; color: var(--r-texto-suave);
-}
-@media (pointer: coarse), (max-width: 719px) { .ronda .lente-tecla { display: none; } }
 /* ── celular: o título e as opções na 1ª linha; a lente (grande) e o atalho dos lembretes na 2ª — tudo numa grade só ── */
 .ronda .rot-curto { display: none; }
 @media (max-width: 719px) {
@@ -100,14 +94,17 @@
   .ronda .lente { grid-area: lente; }
   .ronda .lente-opcoes { flex: 1 1 auto; }
   .ronda .lente-opcao { flex: 1 1 0; padding: 0 10px; }
-  .ronda .lente-rotulo { display: none; }
   .ronda .botao-conferir { grid-area: conferir; padding: 0 10px; }
   .ronda .rot-longo { display: none; }
   .ronda .rot-curto { display: inline; }
   .ronda .botao-opcoes { grid-area: menu; width: 44px; padding: 0; }
-  .ronda .rot-opcoes { display: none; }
   .ronda .so-largo { display: none; }
   .ronda .veredito { margin-bottom: 12px; }
+  .ronda .veredito-simulado { font-size: 0.875rem; line-height: 1.3; }
+  .ronda .so-largo { display: none; }
+  .ronda .legenda-curta { gap: 2px 14px; padding: 6px 4px; }
+  .ronda .legenda-curta li { gap: 4px; }
+  .ronda .veredito-nota { display: none; }
 }
 .ronda .menu-raiz { position: relative; display: inline-block; }
 .ronda .menu {
@@ -119,6 +116,10 @@
 .ronda .menu-item:hover, .ronda .menu-item[aria-pressed='true'] { background: var(--r-superficie-alta); }
 .ronda .menu-marca { width: 18px; display: inline-grid; place-items: center; color: var(--r-texto-suave); }
 .ronda .menu-separador { height: 1px; background: var(--r-linha); margin: 6px 4px; }
+.ronda .menu-dica { margin: 4px 10px 8px; max-width: 26ch; font-size: var(--r-t-mini); color: var(--r-texto-suave); line-height: 1.4; }
+/* Opções: só o ícone ⋯, discreto (sem borda até passar o mouse ou focar) */
+.ronda .botao-opcoes { width: 44px; padding: 0; border-color: transparent; color: var(--r-texto-suave); }
+.ronda .botao-opcoes:hover, .ronda .botao-opcoes[aria-expanded='true'] { border-color: var(--r-controle); color: var(--r-texto); }
 
 /* ───────────── Veredito: UMA frase grande e UM número ───────────── */
 .ronda .veredito { display: grid; gap: 6px; margin: 6px 0 18px; justify-items: start; }
@@ -130,6 +131,7 @@
 .ronda .veredito[data-tom='erro'] .veredito-icone { color: var(--r-perda); }
 .ronda .veredito-apoio { margin: 0; font-size: var(--r-t-apoio); line-height: 1.35; color: var(--r-texto); max-width: 60ch; }
 .ronda .veredito-nota { margin-top: 2px; max-width: 80ch; }
+.ronda .veredito-simulado { margin: 2px 0 0; font-size: var(--r-t-apoio); line-height: 1.35; color: var(--r-texto-suave); max-width: 60ch; }
 .ronda .ausencia-frase { margin: 4px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: var(--r-t-corpo); max-width: 80ch; padding-left: 10px; border-left: 4px solid var(--r-agora); }
 
 /* ───────────── Lista: cabeçalho, busca e filtros ───────────── */
@@ -141,7 +143,13 @@
 .ronda .busca input { box-sizing: border-box; min-height: 44px; width: 17em; padding: 0 12px 0 36px; background: var(--r-fundo); color: var(--r-texto); border: 1px solid var(--r-controle); border-radius: var(--r-raio-controle); font-size: var(--r-t-corpo); }
 .ronda .busca input::placeholder { color: var(--r-texto-suave); opacity: 0.9; }
 .ronda .filtros-resumo { margin: 0 0 4px; }
-.ronda .filtros-corpo { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 4px 0 8px; }
+.ronda .filtros-corpo { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 4px 0 10px; }
+.ronda .chips-grupo { display: grid; gap: 4px; }
+.ronda .chips-nome { font-size: var(--r-t-mini); font-weight: 700; color: var(--r-texto-suave); }
+.ronda .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ronda .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px; border: 1px solid var(--r-controle); border-radius: 999px; background: transparent; color: var(--r-texto); font-size: var(--r-t-corpo); font-weight: 600; cursor: pointer; }
+.ronda .chip:hover { background: var(--r-superficie-alta); }
+.ronda .chip[aria-pressed='true'] { background: var(--r-texto); color: var(--r-fundo); border-color: var(--r-texto); }
 .ronda .campo { display: grid; gap: 4px; font-size: var(--r-t-mini); color: var(--r-texto-suave); }
 .ronda .campo select, .ronda .campo input { min-height: 44px; padding: 0 12px; background: var(--r-fundo); color: var(--r-texto); border: 1px solid var(--r-controle); border-radius: var(--r-raio-controle); font-size: var(--r-t-corpo); }
 @media (max-width: 719px) {
@@ -174,7 +182,7 @@
 /* — o eixo de tempo (cabeçalho) — */
 .ronda .eixo-tempo { position: relative; min-width: 0; }
 .ronda .eixo-faixa { position: relative; padding-top: 28px; }
-.ronda .eixo-evento-lane { position: relative; margin-bottom: 2px; }
+.ronda .eixo-evento-lane { position: relative; margin-bottom: 2px; z-index: 3; }
 .ronda .eixo-evento { position: absolute; display: inline-flex; align-items: center; gap: 4px; transform: translateX(-8px); font-size: var(--r-t-mini); font-weight: 600; white-space: nowrap; color: var(--r-texto); }
 .ronda .eixo-evento .marca { color: var(--r-texto); }
 .ronda .eixo-ticks { position: relative; height: 42px; }
@@ -183,21 +191,23 @@
 .ronda .eixo-tick-dia { position: absolute; top: 22px; left: calc(50% + 4px); font-weight: 600; color: var(--r-texto); }
 .ronda .eixo-tick[data-lado-dia='esq'] .eixo-tick-dia { left: auto; right: calc(50% + 4px); }
 .ronda .eixo-scan { position: absolute; top: 30px; width: 9px; height: 9px; margin-left: -4px; border-radius: 50%; border: 2px solid var(--r-trilho); background: var(--r-fundo); }
-.ronda .eixo-seta { position: absolute; right: 0; top: -22px; display: inline-flex; align-items: center; gap: 4px; font-size: var(--r-t-mini); font-weight: 600; white-space: nowrap; }
+.ronda .eixo-fora { position: absolute; right: 0; display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 8px; border: 1px solid var(--r-trilho); border-radius: 999px; background: var(--r-fundo); font-size: var(--r-t-mini); font-weight: 600; white-space: nowrap; color: var(--r-texto); }
+.ronda .eixo-fora .marca { color: var(--r-texto); }
+.ronda .eixo-tick[data-perto='dir'] .eixo-tick-texto, .ronda .eixo-tick[data-perto='esq'] .eixo-tick-texto { position: relative; left: var(--desloca, 0); }
 .ronda .eixo-ausencia-rotulo { position: absolute; top: 2px; right: calc(50% + 72px); font-size: var(--r-t-mini); font-weight: 600; color: var(--r-texto); white-space: nowrap; display: none; }
 .ronda .instrumento[data-ausencia='sim'] .eixo-ausencia-rotulo { display: block; }
 .ronda .eixo-legenda { display: grid; grid-template-columns: 1fr 1fr; font-size: var(--r-t-mini); color: var(--r-texto-suave); padding-bottom: 6px; align-items: center; min-height: 28px; }
 .ronda .eixo-legenda-passado { text-align: right; padding-right: 14px; font-weight: 600; }
 .ronda .eixo-legenda-fio { position: relative; min-height: 24px; display: flex; align-items: center; }
 .ronda .eixo-legenda-vazio { padding-left: 8%; }
-.ronda .fio-palavras { position: absolute; inset: 0; font-weight: 600; }
-.ronda .fio-palavras > span { position: absolute; top: 3px; white-space: nowrap; }
-.ronda .fio-pal-perde { left: 8%; }
-.ronda .fio-pal-entrada { left: calc(8% + var(--p, 0) * 0.84%); transform: translateX(-50%); color: var(--r-texto); }
+.ronda .fio-palavras { position: absolute; inset: 0; font-weight: 700; font-size: 0.9375rem; color: var(--r-texto); }
+.ronda .fio-palavras > span { position: absolute; top: 1px; white-space: nowrap; }
+.ronda .fio-pal-perde { left: 0; }
+.ronda .fio-pal-entrada { left: calc(8% + var(--p, 0) * 0.84%); transform: translateX(-50%); }
 .ronda .fio-pal-ganha { right: 2%; }
 .ronda .fio-regua { position: absolute; inset: 0; opacity: 0; transition: opacity 220ms; }
 .ronda .instrumento[data-lente='completo'] .fio-regua { opacity: 1; }
-.ronda .fio-regua-tick { position: absolute; top: 3px; left: calc(8% + var(--p) * 0.84%); transform: translateX(-50%); font-weight: 600; white-space: nowrap; }
+.ronda .fio-regua-tick { position: absolute; top: 2px; font-size: 0.875rem; left: calc(8% + var(--p) * 0.84%); transform: translateX(-50%); font-weight: 600; white-space: nowrap; }
 .ronda .ajuda-fio { position: absolute; left: 8px; right: auto; top: 50%; margin: -22px 0 0 -22px; z-index: 2; }
 .ronda .eixo-ajuda-r { padding: 6px 0 8px; max-width: 60ch; }
 
@@ -247,7 +257,7 @@
 .ronda .tira-barra[data-tom='ganho'] { background: var(--r-ganho); }
 .ronda .tira-barra[data-tom='perda'] { background: var(--r-perda); }
 .ronda .tira-barra[data-estado='encerrada'] { opacity: 0.8; }
-.ronda .tira-corte { position: absolute; left: -13px; top: -2px; color: var(--r-texto-suave); display: inline-flex; }
+.ronda .tira-corte { position: absolute; left: 1px; top: -2px; color: var(--r-fundo); display: inline-flex; }
 .ronda .tira-meta-feita { position: absolute; top: -4px; margin-left: -8px; color: var(--r-texto); display: inline-flex; z-index: 3; }
 .ronda .tira-fim { position: absolute; right: -8px; top: -4px; display: inline-flex; color: var(--r-trilho); }
 .ronda .tira-fim[data-resultado='ganho'] { color: var(--r-ganho); }
@@ -255,8 +265,7 @@
 .ronda .tira-aviso { position: absolute; top: 4px; margin-left: -8px; display: inline-flex; color: var(--r-texto-suave); z-index: 3; }
 .ronda .tira-aviso[data-linha='1'] { top: 22px; }
 .ronda .tira-aviso .marca-aviso[data-alta='sim'] { color: var(--r-texto); }
-.ronda .tira-livre { position: absolute; left: 56%; right: 2%; top: var(--y-fio); transform: translateY(-50%); font-size: var(--r-t-mini); line-height: 1.3; color: var(--r-texto); }
-.ronda .tira-livre-suave { color: var(--r-texto-suave); }
+.ronda .tira-livre { position: absolute; left: 54%; right: 1%; top: 50%; transform: translateY(-50%); font-size: var(--r-t-mini); font-weight: 600; line-height: 1.3; color: var(--r-texto-suave); }
 
 /* o Fio: a régua de ganho e perda (a mesma para todas as moedas), à direita do ponteiro */
 .ronda .fio { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
@@ -264,7 +273,7 @@
 .ronda .fio-trecho { position: absolute; left: calc(var(--fio-de) + var(--p) * 0.42%); width: calc(var(--q) * 0.42%); top: calc(var(--y-fio) - 3px); height: 6px; border-radius: 3px; background: var(--r-trilho); }
 .ronda .fio-trecho[data-tom='ganho'] { background: var(--r-ganho); }
 .ronda .fio-trecho[data-tom='perda'] { background: var(--r-perda); }
-.ronda .fio-zero { position: absolute; left: calc(var(--fio-de) + var(--p) * 0.42%); top: calc(var(--y-fio) - 9px); height: 18px; width: 2px; margin-left: -1px; background: var(--r-texto-suave); }
+.ronda .fio-zero { position: absolute; left: calc(var(--fio-de) + var(--p) * 0.42%); top: calc(var(--y-fio) - 9px); height: 18px; width: 5px; margin-left: -2.5px; box-sizing: border-box; border: 1.5px solid var(--r-texto-suave); border-radius: 1px; background: transparent; }
 .ronda .fio-marca { position: absolute; left: calc(var(--fio-de) + var(--p) * 0.42%); top: calc(var(--y-fio) - 8px); width: 16px; height: 16px; margin-left: -8px; display: inline-flex; color: var(--r-texto); }
 .ronda .fio-tp1 { color: var(--r-texto); }
 .ronda .fio-tp2 { color: var(--r-texto-suave); }
@@ -276,7 +285,7 @@
 .ronda .fio-agora[data-tom='perda'] { color: var(--r-perda); }
 
 /* moeda sem operação: tira mais baixa (só o passado) */
-.ronda .tira[data-op='nao'] { --altura-tira: 48px; --y-fio: 32px; }
+.ronda .tira[data-op='nao'] { --altura-tira: 46px; --y-fio: 30px; }
 .ronda .tira[data-op='nao'] .tira-aviso { top: 3px; }
 .ronda .tira[data-op='nao'] .tira-aviso[data-linha='1'] { top: 20px; }
 
@@ -293,19 +302,27 @@
 /* a linha técnica da lente COMPLETA (só com o que existe) */
 .ronda .tira-tecnico { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 220ms ease, opacity 220ms ease; }
 .ronda .tira-tecnico[data-visivel='sim'] { grid-template-rows: 1fr; opacity: 1; }
-.ronda .tira-tecnico-lista { overflow: hidden; min-height: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 2px 22px; padding: 0 8px 0 calc(var(--c-moeda) + 24px); }
-.ronda .tira-tecnico[data-visivel='sim'] .tira-tecnico-lista { padding-bottom: 10px; }
+.ronda .tira-tecnico-miolo { overflow: hidden; min-height: 0; padding: 0 8px 0 calc(var(--c-moeda) + 24px); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 22px; }
+.ronda .tira-tecnico[data-visivel='sim'] .tira-tecnico-miolo { padding-bottom: 10px; }
+.ronda .tira-tecnico-lista { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 22px; }
+.ronda .tira-tecnico-a { flex: 0 0 100%; font-size: 0.875rem; }
 .ronda .tira-tecnico-item { display: inline-flex; gap: 6px; align-items: baseline; font-size: var(--r-t-mini); }
-.ronda .tira-tecnico-item dt { color: var(--r-texto-suave); }
+.ronda .tira-tecnico-item dt { color: var(--r-texto-suave); cursor: help; text-decoration: underline dotted var(--r-trilho); text-underline-offset: 3px; }
 .ronda .tira-tecnico-item dd { margin: 0; font-weight: 700; }
+.ronda .tira-tecnico-a .tira-tecnico-item dd { font-size: 0.9375rem; }
+.ronda .mais-numeros { display: none; }
+.ronda .item-estreito { display: none; }
 
 .ronda .tira-corpo { padding: 2px 8px 20px calc(var(--c-moeda) + 24px); }
 
 /* legenda recolhida */
+.ronda .legenda-curta { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 8px 8px 8px; font-size: var(--r-t-mini); font-weight: 600; color: var(--r-texto); border-bottom: 1px solid var(--r-linha); }
+.ronda .legenda-curta li { display: inline-flex; align-items: center; gap: 6px; }
 .ronda .legenda-area { padding-top: 4px; }
 .ronda .legenda { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 4px 8px 8px; font-size: var(--r-t-mini); color: var(--r-texto-suave); }
 .ronda .legenda li { display: inline-flex; align-items: center; gap: 6px; }
 .ronda .marca { flex: none; }
+.ronda .marca-entrada { color: var(--r-texto-suave); }
 .ronda .marca-desfecho[data-resultado='ganho'] { color: var(--r-ganho); }
 .ronda .marca-desfecho[data-resultado='perda'] { color: var(--r-perda); }
 .ronda .marca-desfecho[data-resultado='zero'] { color: var(--r-trilho); }
@@ -320,7 +337,8 @@
   .ronda .eixo-tick[data-doze='nao'] { visibility: hidden; }
   .ronda .fio-pal-perde { display: none; }
   .ronda .eixo-legenda-passado { padding-right: 6px; }
-  .ronda .tira-tecnico-lista { gap: 0 14px; }
+  .ronda .tira-tecnico-lista { gap: 0 10px; }
+  .ronda .mais-numeros { padding: 0 6px; min-width: 44px; }
   .ronda .tira-botao {
     grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 8px; padding: 0 4px;
     grid-template-areas: 'moeda moeda moeda res res res' 'tempo tempo tempo tempo tempo tempo' 'stop stop tp1 tp1 abre abre';
@@ -336,7 +354,13 @@
   .ronda .num-sub-celular { display: block; }
   .ronda .num-stop .num-valor, .ronda .num-tp1 .num-valor, .ronda .num-tempo .num-valor { font-size: 0.9375rem; }
   .ronda .tira-chevron { position: absolute; right: 4px; top: 14px; }
-  .ronda .tira-tecnico-lista, .ronda .tira-corpo { padding-left: 8px; }
+  .ronda .tira-tecnico-miolo, .ronda .tira-corpo { padding-left: 8px; }
+  .ronda .tira-tecnico-a { flex: 1 1 0; min-width: 0; }
+  .ronda .item-largo { display: none; }
+  .ronda .item-estreito { display: inline-flex; }
+  .ronda .mais-numeros { display: inline-flex; margin-left: auto; }
+  .ronda .tira-tecnico-b { display: none; flex: 0 0 100%; }
+  .ronda .tira[data-mais='sim'] .tira-tecnico-b { display: flex; }
   .ronda .tira-livre { left: 4%; right: 4%; }
   .ronda .instrumento { --altura-tira: 54px; --y-fio: 38px; }
   .ronda .tira[data-op='nao'] { --altura-tira: 44px; --y-fio: 28px; }
@@ -455,3 +479,29 @@
   .ronda .tira, .ronda .gaveta, .ronda .gira { animation: none; }
   .ronda *, .ronda *::before, .ronda *::after { transition: none !important; }
 }
+
+/* ───────────── Celular: compactação final da primeira tela (vem por último para vencer as regras de base) ───────────── */
+@media (max-width: 719px) {
+  .ronda .veredito-simulado { font-size: 0.875rem; line-height: 1.3; }
+  .ronda .veredito { gap: 2px; margin: 2px 0 4px; }
+  .ronda .cabeca { margin-bottom: 4px; }
+  .ronda .lista-cabeca { margin-bottom: -4px; }
+  .ronda .veredito-apoio { font-size: 1rem; }
+  .ronda .veredito-titulo { font-size: 1.625rem; }
+}
+@container lista (max-width: 759px) {
+  .ronda .eixo-faixa { padding-top: 26px; }
+  .ronda .eixo-ticks { height: 41px; }
+  .ronda .eixo-tick-dia { top: 20px; }
+  .ronda .eixo-legenda { min-height: 24px; padding-bottom: 4px; }
+  .ronda .instrumento { --altura-tira: 42px; --y-fio: 30px; }
+  .ronda .tira[data-op='nao'] { --altura-tira: 40px; --y-fio: 26px; }
+  .ronda .tira-moeda { padding: 4px 0 0; }
+  .ronda .num-res { padding-top: 6px; }
+  .ronda .num-stop, .ronda .num-tp1, .ronda .num-tempo { padding: 0 0 4px; }
+  .ronda .tira-aviso { top: 2px; }
+}
+
+/* Componentes ORIGINAIS reaproveitados (não mexemos neles, o Dashboard atual também os usa): só um ajuste escopado na ilha — o valor "+4,8% / −3,2%"
+   do cartão "Ganho / perda médios" tem `whitespace-nowrap` e estourava o cartão vizinho. */
+.ronda-legado .whitespace-nowrap.text-xl { white-space: normal; font-size: 1rem; overflow-wrap: anywhere; }

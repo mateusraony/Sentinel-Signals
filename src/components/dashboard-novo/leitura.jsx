@@ -11,6 +11,7 @@ import { isClosedOp, getClosedAt, classifyOutcome } from '@/lib/tradeMetrics';
 import {
   curto, fmtPctComSinal, fmtPct, fmtPreco, resultadoEmAberto, distanciaAoStop, haQuanto,
 } from './ronda';
+import { EVENT_META } from '@/lib/marketContextBand';
 
 /** Variáveis CSS inline (`--p`, `--q`) para o React: o tipo `CSSProperties` não conhece chaves que começam com `--`. */
 export const cssVars = (obj) => /** @type {import('react').CSSProperties} */ (/** @type {any} */ (obj));
@@ -352,4 +353,48 @@ export function resumoDoCapituloAconteceu({ carregando = false, indisponivel = f
   const taxa = medidas > 0 ? `acerto ${Math.round((r.WIN / medidas) * 100)}%` : 'sem acerto medido ainda';
   const avisos = sinais.filter((s) => s?.source === 'range_filter').length;
   return `${fechadas.length} ${plural(fechadas.length, 'encerrada', 'encerradas')}, ${avisos} ${plural(avisos, 'aviso', 'avisos')}, ${taxa}`;
+}
+
+/* ───────────────────────────── v3.1: moeda sem operação, melhor/pior ponto, nome do evento ───────────────────────────── */
+
+export const JANELA_SEM_AVISO_MS = 48 * 3600 * 1000;
+
+/**
+ * O que a tira de uma moeda SEM operação aberta diz (só dado que já existe): "Último aviso: compra, há 3 h" (até 48 h),
+ * "Sem aviso nas últimas 48 h" (nenhum aviso, ou o último é mais velho) ou, se o aviso espera confirmação, que o app abre a operação sozinho se confirmar.
+ * @param {{ sinal?: any, fase?: any }} linha
+ */
+export function textoSemOperacao(linha, agoraMs) {
+  const sinal = linha?.sinal ?? null;
+  const ms = sinal ? msDe(sinal.created_date) : null;
+  if (!sinal || ms === null || agoraMs - ms > JANELA_SEM_AVISO_MS) return 'Sem aviso nas últimas 48 h';
+  const lado = sinal.signal_type === 'SELL' ? 'venda' : 'compra';
+  if (linha.fase?.phase === SIGNAL_PHASE.WAITING) return `Aviso de ${lado}, ${haQuanto(ms, agoraMs)}, esperando confirmação do app`;
+  return `Último aviso: ${lado}, ${haQuanto(ms, agoraMs)}`;
+}
+
+/**
+ * "Melhor ponto" e "Pior ponto" em R, que o motor grava a cada scan (`mfe_r`, `mae_r`). O preço de agora é mais novo que o último scan, então o
+ * melhor ponto nunca pode ser MENOR que o resultado de agora (nem o pior ponto MAIOR). Regra defensiva: usa o máximo (e o mínimo) com o resultado vivo.
+ * Sem o campo na operação, devolve nulo (a tela não desenha nada).
+ * @returns {{ melhor: number | null, pior: number | null }}
+ */
+export function melhorEPior(op, atualR) {
+  const vivo = ehNumero(atualR) ? atualR : null;
+  const melhor = ehNumero(op?.mfe_r) ? (vivo === null ? op.mfe_r : Math.max(op.mfe_r, vivo)) : null;
+  const pior = ehNumero(op?.mae_r) ? (vivo === null ? op.mae_r : Math.min(op.mae_r, vivo)) : null;
+  return { melhor, pior };
+}
+
+/** Nome do evento por extenso, para quem não sabe a sigla: "Inflação dos EUA (CPI)", "Emprego dos EUA (Payroll)". */
+export function nomeDoEvento(kind) {
+  if (kind === 'CPI') return 'Inflação dos EUA (CPI)';
+  const m = EVENT_META[kind];
+  return m ? `${m.title} (${m.short})` : String(kind ?? '');
+}
+
+/** Distância do preço de agora até o stop atual, "2,5%" (ou nulo sem cotação). */
+export function distanciaAteOStop(op, preco) {
+  const d = distanciaAoStop(op, preco);
+  return d ? fmtPct(d.pctDoPreco, 1) : null;
 }

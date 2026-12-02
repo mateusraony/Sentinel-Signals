@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ChevronDown, CircleAlert, ArrowUpRight, ArrowDownRight, CircleHelp } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleAlert, ArrowUpRight, ArrowDownRight, CircleHelp } from 'lucide-react';
 import TokenIcon from '@/components/TokenIcon';
 import { formatCountdown } from '@/lib/marketContextBand';
 import {
@@ -7,8 +7,9 @@ import {
 } from './ronda';
 import {
   VOCAB, LENTES, cssVars, fioDaOperacao, marcasDaReguaR, avisoTemLembrete, notaDaProtecao, resultadoEmPalavras,
+  textoSemOperacao, melhorEPior, nomeDoEvento, distanciaAteOStop,
 } from './leitura';
-import { Triangulo, Losango, Prumo, Bola, Bandeira, Desfecho, Corte } from './Marcas';
+import { Triangulo, Losango, Prumo, Bola, Bandeira, Desfecho, Corte, Entrada } from './Marcas';
 import DetalheDaLinha from './DetalheDaLinha';
 import { useFundingRate } from '@/hooks/useFundingRate';
 
@@ -38,7 +39,6 @@ function useLargura(ref, padrao = 560) {
   return largura;
 }
 
-const msDe = (iso) => { const t = new Date(iso).getTime(); return Number.isFinite(t) ? t : null; };
 
 /* ───────────────────────────── a tira de UMA moeda ───────────────────────────── */
 
@@ -47,7 +47,7 @@ function ladoDaMoeda(linha, lente) {
   const simples = lente === LENTES.SIMPLES;
   if (linha.op) {
     const compra = linha.op.side !== 'SELL';
-    const lado = simples ? (compra ? 'Comprado' : 'Vendido') : (compra ? 'Compra' : 'Venda');
+    const lado = simples ? (compra ? 'Apostando na alta' : 'Apostando na queda') : (compra ? 'Compra' : 'Venda');
     return linha.ativo.desativada ? `${lado}, moeda desativada` : lado;
   }
   if (linha.fase?.phase === 'waiting') return simples ? 'Aviso esperando' : 'Aviso em espera';
@@ -164,7 +164,7 @@ function NumerosDaTira({ linha, agoraMs, lente }) {
       </span>
       <span className="num num-tp1">
         <span className="num-valor">{fmtPreco(c.alvo1.preco)}</span>
-        <span className="num-sub">{c.alvo1.saiu ? 'já saiu' : 'ainda não saiu'}</span>
+        <span className="num-sub">{c.alvo1.saiu ? `${v.tp1} feita` : 'ainda não saiu'}</span>
       </span>
       <span className="num num-tempo">
         <span className="num-valor">{c.aberta ?? '—'}</span>
@@ -174,13 +174,9 @@ function NumerosDaTira({ linha, agoraMs, lente }) {
   );
 }
 
-/** Para a moeda SEM operação aberta: só o que há de relevante em uma frase curta (aviso esperando confirmação); sem nada a dizer, não escreve nada. */
+/** Para a moeda SEM operação aberta: a informação real que já existe (último aviso, há quanto tempo; ou "sem aviso nas últimas 48 h"). */
 function TextoSemOperacao({ linha, agoraMs }) {
-  if (linha.fase?.phase === 'waiting' && linha.sinal) {
-    const tipo = linha.sinal.signal_type === 'SELL' ? 'venda' : 'compra';
-    return <span className="tira-livre">Aviso de {tipo} {haQuanto(msDe(linha.sinal.created_date), agoraMs)}, esperando confirmação do app.</span>;
-  }
-  return null;
+  return <span className="tira-livre">{textoSemOperacao(linha, agoraMs)}</span>;
 }
 
 function Tira({
@@ -188,6 +184,7 @@ function Tira({
 }) {
   const idCab = useId();
   const idCorpo = useId();
+  const [mais, setMais] = useState(false);
   const { op } = linha;
   const tomAberta = op ? (marcas.tomAberta) : null;
   const fala = atencao?.curto;
@@ -200,6 +197,7 @@ function Tira({
       data-aberta={aberta ? 'sim' : 'nao'}
       data-atencao={atencao ? 'sim' : 'nao'}
       data-desativada={linha.ativo.desativada ? 'sim' : 'nao'}
+      data-mais={mais ? 'sim' : 'nao'}
     >
       <h3 className="tira-titulo">
         <button type="button" id={idCab} className="tira-botao" aria-expanded={aberta} aria-controls={idCorpo} onClick={onAlternar}>
@@ -226,7 +224,7 @@ function Tira({
           <span className="so-leitor">{descricaoDaTira(linha, agoraMs, lente, marcas)}{fala ? ` Atenção: ${fala}.` : ''}</span>
         </button>
       </h3>
-      <TecnicoDaTira linha={linha} lente={lente} agoraMs={agoraMs} variacao={variacao} />
+      <TecnicoDaTira linha={linha} lente={lente} agoraMs={agoraMs} variacao={variacao} mais={mais} onMais={() => setMais((v) => !v)} />
       <div id={idCorpo} role="region" aria-labelledby={idCab} hidden={!aberta} className="tira-corpo">
         {aberta && (
           <DetalheDaLinha
@@ -251,43 +249,91 @@ function FundingItem({ symbol }) {
   if (fundingRate === null || fundingRate === undefined) return null;
   return (
     <div className="tira-tecnico-item">
-      <dt>Funding</dt>
+      <dt title={DICAS.Funding}>Funding</dt>
       <dd>{fmtPctComSinal(fundingRate * 100, 4)}</dd>
     </div>
   );
 }
 
-/** A linha técnica que só a lente COMPLETA mostra (e só com o que existe): R, nota, 2ª meta, mfe/mae, funding, variação 24 h, gráficos. */
-function TecnicoDaTira({ linha, lente, agoraMs, variacao }) {
+const DICAS = {
+  'Preço': 'Preço de agora (cotação ao vivo).',
+  'Até o stop': 'Distância entre o preço de agora e o stop atual, em % do preço.',
+  'Em R': 'R = quantas vezes o risco inicial da operação (conta bruta, sem taxas).',
+  Nota: 'Quantas regras do app estão a favor do aviso, de 0 a 100. Não é a chance de ganhar.',
+  TP2: 'Segunda meta de lucro.',
+  'Melhor ponto': 'Maior ganho, em R, desde a abertura (nunca menor que o resultado de agora).',
+  'Pior ponto': 'Pior perda, em R, desde a abertura.',
+  '24 h': 'Variação do preço da moeda nas últimas 24 horas (Futures).',
+  'Tendência': 'Direção do filtro de tendência em cada gráfico: 1 hora, 4 horas e 1 dia.',
+  Funding: 'Taxa periódica entre compradores e vendedores (Futures); só informação.',
+};
+
+/**
+ * A parte técnica da lente COMPLETA, em NO MÁXIMO duas linhas por moeda e só com o que existe:
+ *   linha 1: preço agora, distância até o stop, resultado em R;
+ *   linha 2: nota, TP2, melhor e pior ponto, variação de 24 h, tendência 1H/4H/1D e funding.
+ * Moeda sem operação: nota, 24 h e tendência. No celular a linha 2 fica recolhida em "Mais números".
+ */
+function TecnicoDaTira({ linha, lente, agoraMs, variacao, mais, onMais }) {
   const completo = lente === LENTES.COMPLETO;
   const { op } = linha;
-  if (!op) return <div className="tira-tecnico" data-visivel={completo ? 'sim' : 'nao'} aria-hidden={!completo} />;
-  const c = colunasDaOperacao(op, linha.preco, agoraMs);
   const dir = (tf) => {
     const s = linha.estados.find((e) => e.timeframe === tf);
     if (!s) return null;
     return s.rf_direction === 1 ? 'alta' : s.rf_direction === -1 ? 'baixa' : 'neutro';
   };
-  const itens = [
-    c.r !== null && { k: 'Em R', v: fmtR(c.r, 2, true) },
-    linha.nota && { k: 'Nota', v: `${linha.nota}/100` },
-    { k: 'TP2', v: `${fmtPreco(c.alvo2.preco)}${c.alvo2.saiu ? ' (saiu)' : ''}` },
-    Number.isFinite(op.mfe_r) && { k: 'Melhor ponto', v: fmtR(op.mfe_r, 2, true) },
-    Number.isFinite(op.mae_r) && { k: 'Pior ponto', v: fmtR(op.mae_r, 2, true) },
-    variacao?.available && { k: '24 h', v: fmtPctComSinal(variacao.pct) },
-    ...['1h', '4h', '1d'].map((tf) => (dir(tf) ? { k: tf.toUpperCase(), v: dir(tf) } : null)),
-  ].filter(Boolean);
+  const tendencia = ['1h', '4h', '1d'].map((tf) => (dir(tf) ? `${tf.toUpperCase()} ${dir(tf)}` : null)).filter(Boolean).join(' · ');
+  let a = [];
+  let b = [];
+  if (op) {
+    const c = colunasDaOperacao(op, linha.preco, agoraMs);
+    const { melhor, pior } = melhorEPior(op, c.r);
+    const ate = distanciaAteOStop(op, linha.preco);
+    a = [
+      linha.preco !== null && { k: 'Preço', v: fmtPreco(linha.preco) },
+      ate && { k: 'Até o stop', v: ate },
+      c.r !== null && { k: 'Em R', v: fmtR(c.r, 2, true), cls: 'item-largo' },
+      { k: 'TP2', v: `${fmtPreco(c.alvo2.preco)}${c.alvo2.saiu ? ' (feita)' : ''}`, cls: 'item-largo' },
+    ];
+    b = [
+      linha.nota && { k: 'Nota', v: `${linha.nota}/100` },
+      { k: 'TP2', v: `${fmtPreco(c.alvo2.preco)}${c.alvo2.saiu ? ' (feita)' : ''}`, cls: 'item-estreito' },
+      melhor !== null && { k: 'Melhor ponto', v: fmtR(melhor, 2, true) },
+      pior !== null && { k: 'Pior ponto', v: fmtR(pior, 2, true) },
+      variacao?.available && { k: '24 h', v: fmtPctComSinal(variacao.pct) },
+      tendencia && { k: 'Tendência', v: tendencia },
+    ];
+  } else {
+    b = [
+      linha.nota && { k: 'Nota', v: `${linha.nota}/100` },
+      variacao?.available && { k: '24 h', v: fmtPctComSinal(variacao.pct) },
+      tendencia && { k: 'Tendência', v: tendencia },
+    ];
+  }
+  a = a.filter(Boolean);
+  b = b.filter(Boolean);
+  const semFunding = !op || linha.ativo.desativada;
+  const linhaDe = (itens) => itens.map((i) => (
+    <div key={i.k} className={`tira-tecnico-item${i.cls ? ` ${i.cls}` : ''}`}>
+      <dt title={DICAS[i.k]}>{i.k}</dt>
+      <dd>{i.v}</dd>
+    </div>
+  ));
+  const vazio = a.length === 0 && b.length === 0 && (semFunding || !completo);
   return (
-    <div className="tira-tecnico" data-visivel={completo ? 'sim' : 'nao'} aria-hidden={!completo}>
-      <dl className="tira-tecnico-lista">
-        {itens.map((i) => (
-          <div key={i.k} className="tira-tecnico-item">
-            <dt>{i.k}</dt>
-            <dd>{i.v}</dd>
-          </div>
-        ))}
-        {completo && !linha.ativo.desativada && <FundingItem symbol={linha.ativo.symbol} />}
-      </dl>
+    <div className="tira-tecnico" data-visivel={completo && !vazio ? 'sim' : 'nao'} aria-hidden={!completo}>
+      <div className="tira-tecnico-miolo">
+        {a.length > 0 && <dl className="tira-tecnico-lista tira-tecnico-a">{linhaDe(a)}</dl>}
+        <dl className="tira-tecnico-lista tira-tecnico-b">
+          {linhaDe(b)}
+          {completo && !semFunding && <FundingItem symbol={linha.ativo.symbol} />}
+        </dl>
+        {completo && op && (
+          <button type="button" className="botao botao-texto mais-numeros" aria-expanded={mais} aria-label={mais ? 'Menos números' : 'Mais números'} onClick={onMais}>
+            <span aria-hidden="true">{mais ? 'Menos' : 'Mais'}</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -301,7 +347,7 @@ function CabecalhoDoEixo({ medidaRef, faixa, agoraMs, lente, escala, ausencia, l
   const marcas = marcasDeHora(agoraMs, JANELA, 6);
   const completo = lente === LENTES.COMPLETO;
   const eventos = distribuirEmLinhas(
-    faixa.eventos.map((e) => ({ ...e, rotulo: `${e.curto} ${e.passado ? haQuanto(e.ms, agoraMs) : formatCountdown(e.ms - agoraMs)}` })),
+    faixa.eventos.map((e) => ({ ...e, rotulo: `${nomeDoEvento(e.kind)} ${e.passado ? haQuanto(e.ms, agoraMs) : formatCountdown(e.ms - agoraMs)}` })),
     (e) => ((e.rotulo.length * 7.2 + 28) / Math.max(larguraPx, 200)) * 100,
     2,
   );
@@ -314,26 +360,37 @@ function CabecalhoDoEixo({ medidaRef, faixa, agoraMs, lente, escala, ausencia, l
       <div className="eixo-tempo">
         <div ref={medidaRef} className="eixo-faixa">
           {ausencia && <span className="eixo-ausencia-rotulo">Você saiu às {relogioBrt(ausencia.desdeMs)}</span>}
-          <div className="eixo-evento-lane" style={{ height: eventos.length ? (Math.max(...eventos.map((e) => e.linha)) + 1) * 22 : 0 }} aria-hidden="true">
+          <div className="eixo-evento-lane" style={{ height: eventos.length || faixa.proximoFora ? ((eventos.length ? Math.max(...eventos.map((e) => e.linha)) + 1 : 0) + (faixa.proximoFora ? 1 : 0)) * 24 : 0 }} aria-hidden="true">
             {eventos.map((e) => (
-              <span key={e.id} className="eixo-evento" style={{ left: `${e.pct}%`, top: e.linha * 22 }} title={`${e.titulo} (${e.curto}), ${e.passado ? haQuanto(e.ms, agoraMs) : formatCountdown(e.ms - agoraMs)}${e.aConfirmar ? ' — data a confirmar' : ''}`}>
+              <span key={e.id} className="eixo-evento" style={{ left: `${e.pct}%`, top: e.linha * 24 }} title={`${e.titulo} (${e.curto}), ${e.passado ? haQuanto(e.ms, agoraMs) : formatCountdown(e.ms - agoraMs)}${e.aConfirmar ? ' — data a confirmar' : ''}`}>
                 <Bandeira />
                 <span>{e.rotulo}</span>
               </span>
             ))}
-          </div>
-          <div className="eixo-ticks" aria-hidden="true">
-            {marcas.map((m) => (
-              <span key={m.ms} className="eixo-tick" data-dia={m.dia ? 'sim' : 'nao'} data-lado-dia={m.pct > 38 && m.pct < 50 ? 'esq' : 'dir'} data-doze={horaDoze(m.rotulo) ? 'sim' : 'nao'} style={{ left: `${m.pct}%` }}>
-                <span className="eixo-tick-texto">{m.rotulo}{m.dia && <span className="eixo-tick-dia">{m.diaTexto}</span>}</span>
-              </span>
-            ))}
-            {faixa.ultimoScan && <span className="eixo-scan" style={{ left: `${faixa.ultimoScan.pct}%` }} title={`Último scan ${haQuanto(faixa.ultimoScan.ms, agoraMs)}`} />}
             {faixa.proximoFora && (
-              <span className="eixo-seta" title={`${faixa.proximoFora.titulo}, ${formatCountdown(faixa.proximoFora.ms - agoraMs)}`}>
-                <Bandeira />{faixa.proximoFora.curto} {formatCountdown(faixa.proximoFora.ms - agoraMs)}
+              <span
+                className="eixo-fora"
+                style={{ top: (eventos.length ? Math.max(...eventos.map((e) => e.linha)) + 1 : 0) * 24 }}
+                title={`${faixa.proximoFora.titulo}, ${formatCountdown(faixa.proximoFora.ms - agoraMs)} — fora destas 24 horas`}
+              >
+                <Bandeira />
+                <span>{nomeDoEvento(faixa.proximoFora.kind)} {formatCountdown(faixa.proximoFora.ms - agoraMs)}</span>
+                <ChevronRight size={16} aria-hidden="true" />
               </span>
             )}
+          </div>
+          <div className="eixo-ticks" aria-hidden="true">
+            {marcas.map((m) => {
+              // O rótulo a menos de 28 px do ponteiro sai de cima da linha âmbar: é empurrado para o lado de fora dela.
+              const dist = ((m.pct - 50) / 100) * larguraPx;
+              const perto = Math.abs(dist) < 28;
+              return (
+              <span key={m.ms} className="eixo-tick" data-dia={m.dia ? 'sim' : 'nao'} data-perto={perto ? (dist < 0 ? 'esq' : 'dir') : 'nao'} data-lado-dia={(m.pct > 38 && m.pct < 50) || m.pct > 80 ? 'esq' : 'dir'} data-doze={horaDoze(m.rotulo) ? 'sim' : 'nao'} style={cssVars({ left: `${m.pct}%`, '--desloca': `${perto ? (dist < 0 ? -22 - dist : 22 - dist) : 0}px` })}>
+                <span className="eixo-tick-texto">{m.rotulo}{m.dia && <span className="eixo-tick-dia">{m.diaTexto}</span>}</span>
+              </span>
+              );
+            })}
+            {faixa.ultimoScan && <span className="eixo-scan" style={{ left: `${faixa.ultimoScan.pct}%` }} title={`Último scan ${haQuanto(faixa.ultimoScan.ms, agoraMs)}`} />}
           </div>
           <span className="ponteiro-agua">
             <button type="button" className="ponteiro" aria-describedby={idLeitura} aria-label={`Agora, ${relogioBrt(agoraMs)}. Ler o resumo da faixa.`}>
@@ -418,6 +475,7 @@ export default function Instrumento({
         larguraPx={larguraPx}
         temOperacao={temOperacao}
       />
+      <LegendaCurta lente={lente} temOperacao={temOperacao} />
       <ul className="tiras" aria-label="Moedas vigiadas, da mais urgente para a menos urgente">
         {linhas.map((l) => {
           const m = barrasPorMoeda(l.simbolo);
@@ -443,7 +501,7 @@ export default function Instrumento({
           );
         })}
       </ul>
-      <Legenda lente={lente} temOperacao={temOperacao} />
+      <LegendaLonga lente={lente} temOperacao={temOperacao} />
     </div>
   );
 }
@@ -453,30 +511,51 @@ function tomDaOperacao(linha, agoraMs) {
   return pct === null ? 'neutro' : pct > 0 ? 'ganho' : pct < 0 ? 'perda' : 'neutro';
 }
 
-/** A legenda: recolhida por padrão (as formas se explicam por si e cada marca tem o nome por escrito ao passar o mouse e na leitura de tela). */
-function Legenda({ lente, temOperacao }) {
+/**
+ * A legenda CURTA, sempre à vista logo abaixo do eixo (uma linha no computador, duas no celular), com os MESMOS desenhos das marcas reais.
+ * Simples: palavras de gente; Completo: nomes técnicos (TP1, Stop). A versão longa fica atrás do link "Legenda completa".
+ */
+function LegendaCurta({ lente, temOperacao }) {
+  const v = VOCAB[lente];
+  return (
+    <ul className="legenda-curta" aria-label="Legenda das marcas">
+      <li><Triangulo lado="compra" /><span className="so-largo">aviso de </span>compra</li>
+      <li><Triangulo lado="venda" /><span className="so-largo">aviso de </span>venda</li>
+      {temOperacao && (
+        <>
+          <li><Losango />{v.tp1}</li>
+          <li><Losango cheio />{v.tp2}</li>
+          <li><Prumo />{v.stop.toLowerCase()}</li>
+          <li><Entrada />entrada</li>
+          <li><Bola />preço<span className="so-largo"> agora</span></li>
+        </>
+      )}
+    </ul>
+  );
+}
+
+/** A legenda longa (as outras marcas e o que cada uma quer dizer), atrás do link. */
+function LegendaLonga({ lente, temOperacao }) {
   const [aberta, setAberta] = useState(false);
   const id = useId();
   const v = VOCAB[lente];
   return (
     <div className="legenda-area">
       <button type="button" className="botao botao-texto" aria-expanded={aberta} aria-controls={id} onClick={() => setAberta((x) => !x)}>
-        {aberta ? 'Esconder a legenda das marcas' : 'Como ler as marcas'}
+        {aberta ? 'Esconder a legenda completa' : 'Legenda completa'}
       </button>
-      <ul id={id} hidden={!aberta} className="legenda" aria-label="Legenda das marcas">
-        <li><Triangulo lado="compra" alta /><Triangulo lado="venda" alta />aviso de compra e de venda</li>
-        <li><Triangulo lado="compra" lembrete />com lembrete para conferir</li>
+      <ul id={id} hidden={!aberta} className="legenda" aria-label="Legenda completa das marcas">
+        <li><Triangulo lado="compra" alta /><Triangulo lado="venda" alta />aviso de prioridade alta (cheio); os normais são vazados</li>
+        <li><Triangulo lado="compra" lembrete />com sinal para conferir (anel em volta)</li>
         {temOperacao && (
           <>
-            <li><Prumo />{v.stop.toLowerCase()}</li>
-            <li><Losango />{v.tp1}</li>
-            <li><Losango cheio />{v.tp2}</li>
-            <li><Bola />preço agora</li>
+            <li><Losango feito />{v.tp1} feita (cheio, com visto)</li>
+            <li><Bola />preço agora (verde no ganho, coral na perda)</li>
           </>
         )}
         <li><Desfecho resultado="ganho" />encerrou com ganho</li>
         <li><Desfecho resultado="perda" />encerrou com perda</li>
-        <li><Bandeira />evento dos EUA</li>
+        <li><Bandeira />evento dos EUA (à direita do eixo, com seta: fora das próximas 24 h)</li>
       </ul>
     </div>
   );

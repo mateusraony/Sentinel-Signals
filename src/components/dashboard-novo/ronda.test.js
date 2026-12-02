@@ -240,7 +240,7 @@ describe('resumo numérico', () => {
   it('usa palavras diferentes para contagens diferentes', () => {
     const t = textoDoResumo(r);
     expect(t).toMatch(/Avisos novos hoje \(.*\): 4\./);
-    expect(t).toMatch(/Para você conferir \(.*\): 4\./);
+    expect(t).toMatch(/Sinais para conferir \(.*\): 4\./);
     expect(t).toMatch(/Histórico de avisos \(.*\): 4 de compra e 1 de venda\./);
     expect(t).toMatch(/Prioridade alta \(aviso forte ou operação com nota 85 ou mais\): 4 \(BTC, SOL, LINK, \+1\)\./);
     expect(t).toMatch(/Aguardando \(tem aviso, mas ainda não tem operação aberta\): 4 \(ETH, SOL, LINK, \+1\)\./);
@@ -262,11 +262,11 @@ describe('resumo numérico', () => {
     const t = textoDoResumo(nulo);
     expect(t).not.toMatch(/\b0\b/);
     expect(t).toMatch(/Moedas vigiadas \(.*\): —\./);
-    expect(t).toMatch(/Para você conferir \(.*\): —\./);
+    expect(t).toMatch(/Sinais para conferir \(.*\): —\./);
     expect(linhasDosNumeros(nulo).every((l) => l.valor === '—')).toBe(true);
   });
   it('pendentes nulos (falha ao carregar a verificação) viram "—" mesmo com o resto carregado', () => {
-    expect(textoDoResumo(resumoNumerico({ ativos, sinais, operacoes, pendentes: null, agoraMs: AGORA }))).toMatch(/Para você conferir \(.*\): —\./);
+    expect(textoDoResumo(resumoNumerico({ ativos, sinais, operacoes, pendentes: null, agoraMs: AGORA }))).toMatch(/Sinais para conferir \(.*\): —\./);
   });
 });
 

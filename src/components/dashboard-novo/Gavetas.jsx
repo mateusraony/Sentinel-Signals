@@ -118,8 +118,8 @@ export function TudoSobre({ linha, agoraMs, lente, variacao, pendentes, revisar,
       </section>
 
       {pendentes.length > 0 && (
-        <section aria-label="Para você conferir">
-          <h3 className="detalhe-subtitulo">Para você conferir ({pendentes.length})</h3>
+        <section aria-label="Sinais para conferir">
+          <h3 className="detalhe-subtitulo">Sinais para conferir ({pendentes.length})</h3>
           <ul className="lembretes">
             {pendentes.map((t) => <Lembrete key={t.id} tarefa={t} agoraMs={agoraMs} revisar={revisar} revisando={revisando} />)}
           </ul>

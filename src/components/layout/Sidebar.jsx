@@ -265,9 +265,10 @@ function MobileBottomNav({ rotulos = false }) {
       <nav
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around h-16"
         style={{
-          background: 'rgba(18, 17, 15, 0.92)',
-          
-          borderTop: '1px solid rgba(255,255,255,0.06)',
+          // Na Ronda a barra é OPACA (o texto da página não pode aparecer por baixo dela) e ganha uma borda superior clara; nas outras rotas, a de sempre.
+          background: rotulos ? 'rgb(24, 23, 21)' : 'rgba(18, 17, 15, 0.92)',
+
+          borderTop: rotulos ? '1px solid rgba(255,255,255,0.22)' : '1px solid rgba(255,255,255,0.06)',
         }}
       >
         {coreItems.map(item => {

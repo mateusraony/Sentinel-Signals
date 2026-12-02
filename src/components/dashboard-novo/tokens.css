@@ -16,7 +16,8 @@
  * `?tema=claro` (ele destoa do menu escuro do app e o conteúdo antigo reaproveitado só foi desenhado para fundo escuro).
  *
  * Regras de contraste (conferidas por `tokens.test.js`, que LÊ este arquivo e calcula a razão de contraste, WCAG):
- *  - texto no GRAFITE e no ESCURO: --r-texto e --r-texto-suave >= 7:1 sobre fundo, superfície, superfície alta e o passado da faixa;
+ *  - texto no GRAFITE e no ESCURO: --r-texto e --r-texto-suave >= 7:1 sobre fundo, superfície, superfície alta e o passado da faixa (o cinza secundário, --r-texto-suave, >= 9:1
+ *    sobre fundo, superfície e passado da faixa e >= 8:1 sobre a superfície alta: notas e rótulos pequenos têm de ler sem esforço);
  *    as cores de resultado usadas COMO TEXTO (ganho, perda, atenção, info) >= 7:1 sobre fundo e superfície (no claro, >= 4,5:1);
  *  - texto sobre os fundos tingidos (--r-*-fundo): sempre --r-texto (a cor do sinal fica na marca e na borda, nunca em texto sobre o tingido);
  *  - marcas de resultado, o trilho (--r-trilho) e o ponteiro >= 3:1; bordas de botões e campos (--r-controle) >= 3:1;
@@ -53,7 +54,7 @@
   --r-controle: #98a0ad;         /* borda de botões e campos (>= 3:1) */
   --r-trilho: #8791a0;           /* Trilho: o fio do eixo, as réguas, as marcas neutras (>= 3:1) */
   --r-texto: #f1f3f6;            /* Giz: texto principal */
-  --r-texto-suave: #d6dbe2;      /* Névoa: texto secundário (notas, datas) */
+  --r-texto-suave: #e6eaf0;      /* Névoa: texto secundário (notas, datas) */
 
   --r-ganho: #6fdda6;            /* GANHO: menta */
   --r-ganho-fundo: #34504a;      /* fundo tingido de ganho (texto sempre em --r-texto) */
@@ -75,7 +76,7 @@
   --card: 217 12% 22%;
   --card-foreground: 216 22% 95%;
   --muted: 217 12% 22%;
-  --muted-foreground: 216 14% 80%;
+  --muted-foreground: 216 16% 87%;
   --border: 217 11% 31%;
   --popover: 217 12% 22%;
   --popover-foreground: 216 22% 95%;
@@ -91,7 +92,7 @@
   --r-controle: #8a919d;
   --r-trilho: #7a8393;
   --r-texto: #eef0f3;
-  --r-texto-suave: #c8cdd5;
+  --r-texto-suave: #dfe3ea;
 
   --r-ganho: #5fd69c;
   --r-ganho-fundo: #213a35;
@@ -128,7 +129,7 @@
   --r-controle: #6b737d;
   --r-trilho: #6b737d;
   --r-texto: #1b1f24;
-  --r-texto-suave: #3d454e;
+  --r-texto-suave: #2f363e;
 
   --r-ganho: #075d45;
   --r-ganho-fundo: #d0dddb;

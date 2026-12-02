@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   LENTES, VOCAB, lenteValida, fmtUsd, rMultiplo, escalaR, posicaoNoFio, fioDaOperacao, marcasDaReguaR, veredito, resumoDasOperacoes,
   atencaoPorMoeda, lembretesPendentes, avisoTemLembrete, resumoDesdeUltimaVisita, podeGravarVisita, AUSENCIA_MINIMA_MS,
-  resultadoEmPalavras, notaDaProtecao, resumoDoCapituloAconteceu,
+  resultadoEmPalavras, notaDaProtecao, resumoDoCapituloAconteceu, textoSemOperacao, melhorEPior, nomeDoEvento, distanciaAteOStop, JANELA_SEM_AVISO_MS,
 } from './leitura';
 import { opsSemLinha, cotacaoVigente, itensDeAtencao, montarFaixa } from './ronda';
 
@@ -333,5 +333,47 @@ describe('resumo do capítulo "O que aconteceu"', () => {
     const sinais = [{ source: 'range_filter' }, { source: 'range_filter' }, { source: 'ema' }];
     expect(resumoDoCapituloAconteceu({ operacoes: ops, sinais })).toBe('3 encerradas, 2 avisos, acerto 67%');
     expect(resumoDoCapituloAconteceu({ operacoes: [], sinais: [] })).toBe('0 encerradas, 0 avisos, sem acerto medido ainda');
+  });
+});
+
+describe('v3.1: moeda sem operação, melhor/pior ponto, evento por extenso, distância até o stop', () => {
+  const sinal = (h, extra = {}) => ({ id: 's', source: 'range_filter', signal_type: 'BUY', created_date: new Date(AGORA - h * H).toISOString(), ...extra });
+
+  it('moeda sem operação diz o último aviso (lado e há quanto tempo) quando ele tem até 48 h', () => {
+    expect(textoSemOperacao({ sinal: sinal(3) }, AGORA)).toBe('Último aviso: compra, há 3 h');
+    expect(textoSemOperacao({ sinal: sinal(20, { signal_type: 'SELL' }) }, AGORA)).toBe('Último aviso: venda, há 20 h');
+    expect(textoSemOperacao({ sinal: sinal(47) }, AGORA)).toBe('Último aviso: compra, há 47 h');
+  });
+  it('sem aviso, ou com o último mais velho que 48 h: "Sem aviso nas últimas 48 h" (nada inventado)', () => {
+    expect(textoSemOperacao({ sinal: null }, AGORA)).toBe('Sem aviso nas últimas 48 h');
+    expect(textoSemOperacao({}, AGORA)).toBe('Sem aviso nas últimas 48 h');
+    expect(textoSemOperacao({ sinal: sinal(49) }, AGORA)).toBe('Sem aviso nas últimas 48 h');
+    expect(JANELA_SEM_AVISO_MS).toBe(48 * H);
+  });
+  it('aviso esperando confirmação diz que o app decide', () => {
+    expect(textoSemOperacao({ sinal: sinal(2), fase: { phase: 'waiting' } }, AGORA)).toBe('Aviso de compra, há 2 h, esperando confirmação do app');
+  });
+
+  it('o "melhor ponto" nunca é menor que o resultado de agora e o "pior ponto" nunca é maior (o scan grava em intervalos; o preço vivo é mais novo)', () => {
+    expect(melhorEPior({ mfe_r: 0.45, mae_r: -0.12 }, 0.47)).toEqual({ melhor: 0.47, pior: -0.12 });
+    expect(melhorEPior({ mfe_r: 0.9, mae_r: -0.12 }, 0.47)).toEqual({ melhor: 0.9, pior: -0.12 });
+    expect(melhorEPior({ mfe_r: 0.9, mae_r: -0.12 }, -0.5)).toEqual({ melhor: 0.9, pior: -0.5 });
+    expect(melhorEPior({ mfe_r: 0.9, mae_r: -0.12 }, null)).toEqual({ melhor: 0.9, pior: -0.12 });
+  });
+  it('sem os campos na operação (mfe_r/mae_r ausentes), a tela não desenha nada', () => {
+    expect(melhorEPior({}, 0.47)).toEqual({ melhor: null, pior: null });
+    expect(melhorEPior({ mfe_r: 'x', mae_r: undefined }, 0.1)).toEqual({ melhor: null, pior: null });
+  });
+
+  it('o evento aparece por extenso, sem depender de o leigo saber a sigla', () => {
+    expect(nomeDoEvento('CPI')).toBe('Inflação dos EUA (CPI)');
+    expect(nomeDoEvento('NFP')).toBe('Emprego dos EUA (Payroll)');
+    expect(nomeDoEvento('FOMC')).toBe('Decisão de juros do Fed (FOMC)');
+    expect(nomeDoEvento('XYZ')).toBe('XYZ');
+  });
+
+  it('a distância até o stop, em % do preço, com vírgula; sem cotação, nulo', () => {
+    expect(distanciaAteOStop(opBuy(), 100)).toBe('5,0%');
+    expect(distanciaAteOStop(opBuy(), null)).toBeNull();
   });
 });

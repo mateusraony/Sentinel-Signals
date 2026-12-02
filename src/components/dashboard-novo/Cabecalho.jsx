@@ -13,38 +13,55 @@ export const TEMAS = [
 export const temasVisiveis = (atual) => TEMAS.filter((t) => t.id !== 'claro' || atual === 'claro');
 
 /**
- * A LENTE, sempre visível no cabeçalho (também no celular), com texto: "Simples" ou "Completo". Atalho: tecla V.
- * Simples = vocabulário de gente ("Proteção", "1ª meta"); Completo = vocabulário de quem opera ("Stop", "TP1", R, nota, gráficos, funding).
+ * A LENTE, sempre visível no cabeçalho (também no celular): um seletor segmentado "Simples | Completo". A tecla V alterna de qualquer lugar da tela
+ * (a dica está no título dos botões e no menu "Opções"). Simples = vocabulário de gente ("Proteção", "1ª meta"); Completo = vocabulário de quem opera
+ * ("Stop", "TP1", R, nota, gráficos, funding).
  */
 export function LenteSwitch({ lente, onDefinir }) {
   return (
-    <div role="group" aria-label="Lente da tela: Simples ou Completo" className="lente">
-      <span className="lente-rotulo" aria-hidden="true">Lente</span>
+    <div role="group" aria-label="Escolher a lente da tela: Simples (palavras de gente) ou Completo (termos técnicos). Atalho: tecla V." className="lente">
       <div className="lente-opcoes">
         {[
           { id: LENTES.SIMPLES, nome: 'Simples' },
           { id: LENTES.COMPLETO, nome: 'Completo' },
         ].map((o) => (
-          <button key={o.id} type="button" className="lente-opcao" aria-pressed={lente === o.id} onClick={() => onDefinir(o.id)} title="Atalho: tecla V">
+          <button key={o.id} type="button" className="lente-opcao" aria-pressed={lente === o.id} onClick={() => onDefinir(o.id)} title="Atalho: tecla V troca entre Simples e Completo">
             {lente === o.id && <Check size={15} aria-hidden="true" />}
             {o.nome}
           </button>
         ))}
       </div>
-      <kbd className="lente-tecla" aria-hidden="true">V</kbd>
     </div>
   );
 }
 
-/** O botão "Para você conferir (N)": abre a gaveta de lembretes. Sem contagem enquanto carrega ou quando a carga falhou ("—"). */
+/** O botão "Sinais para conferir (N)": o único botão de peso médio do cabeçalho; abre a gaveta de lembretes. Sem contagem enquanto carrega ou quando a carga falhou ("—"). */
 export function BotaoConferir({ contagem, onAbrir }) {
+  const n = contagem === null ? '—' : contagem;
   return (
-    <button type="button" className="botao botao-conferir" aria-haspopup="dialog" aria-label={`Para você conferir (${contagem === null ? '—' : contagem})`} onClick={onAbrir}>
+    <button type="button" className="botao botao-conferir" aria-haspopup="dialog" aria-label={`Sinais para conferir (${n})`} onClick={onAbrir}>
       <ClipboardCheck size={17} aria-hidden="true" />
-      <span className="rot-longo" aria-hidden="true">Para você conferir</span>
+      <span className="rot-longo" aria-hidden="true">Sinais para conferir</span>
       <span className="rot-curto" aria-hidden="true">Conferir</span>
-      <span aria-hidden="true">({contagem === null ? '—' : contagem})</span>
+      <span aria-hidden="true">({n})</span>
     </button>
+  );
+}
+
+/** Um grupo de chips de escolha única (no lugar do select nativo): botões de 44 px com aria-pressed, alcançáveis pelo teclado. */
+export function GrupoChips({ nome, opcoes, valor, onMudar }) {
+  return (
+    <div role="group" aria-label={nome} className="chips-grupo">
+      <span className="chips-nome" aria-hidden="true">{nome}</span>
+      <div className="chips">
+        {opcoes.map((o) => (
+          <button key={o.id} type="button" className="chip" aria-pressed={valor === o.id} onClick={() => onMudar(o.id)}>
+            {valor === o.id && <Check size={14} aria-hidden="true" />}
+            {o.nome}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -75,9 +92,8 @@ export function MenuOpcoes({ tema, onTema, onComparar }) {
 
   return (
     <div className="menu-raiz" ref={raiz} onKeyDown={aoTeclar} onBlur={aoSairDoFoco}>
-      <button ref={botao} type="button" className="botao botao-opcoes" aria-expanded={aberto} aria-controls={id} aria-label="Opções da tela: aparência e comparar moedas" onClick={() => setAberto((v) => !v)}>
-        <Ellipsis size={18} aria-hidden="true" />
-        <span className="rot-opcoes" aria-hidden="true">Opções</span>
+      <button ref={botao} type="button" className="botao botao-opcoes" aria-expanded={aberto} aria-controls={id} aria-label="Opções da tela: aparência e comparar moedas" title="Opções" onClick={() => setAberto((v) => !v)}>
+        <Ellipsis size={20} aria-hidden="true" />
       </button>
       <div id={id} hidden={!aberto} className="menu" role="group" aria-label="Opções da tela">
         <p className="menu-rotulo">Aparência</p>
@@ -92,6 +108,8 @@ export function MenuOpcoes({ tema, onTema, onComparar }) {
           <span className="menu-marca" aria-hidden="true"><Swords size={16} /></span>
           Comparar moedas
         </button>
+        <div className="menu-separador" />
+        <p className="menu-dica">Dica: a tecla V troca a lente entre Simples e Completo, de qualquer lugar da tela.</p>
       </div>
     </div>
   );

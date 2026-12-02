@@ -184,22 +184,22 @@ describe('Ronda — conteúdo', () => {
     } finally { Storage.prototype.getItem = original; }
   });
 
-  it('a contagem nunca mostra "0" enquanto carrega: "Moedas (—)", "Para você conferir (—)" e o veredito não afirma nada', async () => {
+  it('a contagem nunca mostra "0" enquanto carrega: "Moedas (—)", "Sinais para conferir (—)" e o veredito não afirma nada', async () => {
     estado.populated = true;
     const { getByRole } = await abrirTela();
     // Logo após montar, as consultas ainda não responderam.
     expect(document.body.textContent).toMatch(/Conferindo a ronda/);
     expect(getByRole('heading', { level: 2, name: /Moedas/ }).textContent).toMatch(/\(—\)/);
-    expect(getByRole('button', { name: /Para você conferir/ }).getAttribute('aria-label')).toBe('Para você conferir (—)');
+    expect(getByRole('button', { name: /Sinais para conferir/ }).getAttribute('aria-label')).toBe('Sinais para conferir (—)');
     expect(document.querySelector('.veredito-apoio').textContent).toBe('—');
     expect(document.querySelector('[data-testid="ronda-carteira"]')).toBeNull();
     expect(document.querySelector('.capitulo-resumo').textContent).toBe('—');
   });
 
-  it('com dados: o botão "Para você conferir (N)" abre a gaveta com "Marcar como visto" e "Ignorar"; o aviso com lembrete ganha o anel vazio', async () => {
+  it('com dados: o botão "Sinais para conferir (N)" abre a gaveta com "Marcar como visto" e "Ignorar"; o aviso com lembrete ganha o anel vazio', async () => {
     estado.populated = true;
     const { findByRole } = await abrirTela();
-    const botao = await findByRole('button', { name: /^Para você conferir \(\d+\)$/ });
+    const botao = await findByRole('button', { name: /^Sinais para conferir \(\d+\)$/ });
     fireEvent.click(botao);
     const gaveta = await findByRole('dialog');
     expect(within(gaveta).getAllByRole('button', { name: 'Marcar como visto' }).length).toBeGreaterThan(0);
@@ -272,7 +272,7 @@ describe('Ronda — conteúdo', () => {
     const tira = document.querySelector('.tira[data-op="sim"]');
     expect(tira.getAttribute('data-aberta')).toBe('nao');
     for (const classe of ['.num-res', '.num-stop', '.num-tp1', '.num-tempo']) expect(tira.querySelector(classe), classe).toBeTruthy();
-    expect(tira.querySelector('.num-tp1').textContent).toMatch(/saiu/);
+    expect(tira.querySelector('.num-tp1').textContent).toMatch(/1ª meta feita/);
     expect(tira.querySelector('.num-stop .num-valor').textContent).toMatch(/^US\$ /);
     expect(tira.querySelector('.fio')).toBeTruthy();
   });
@@ -327,6 +327,89 @@ describe('Ronda — conteúdo', () => {
     const t = document.querySelector('[data-testid="ronda-atualizado"]');
     expect(t.closest('header')).toBeTruthy();
     expect(t.textContent).toMatch(/^(Aguardando dados|Atualizado )/);
+  });
+});
+
+describe('Ronda v3.1 — o que os revisores pediram', () => {
+  beforeEach(() => { estado.populated = true; });
+
+  it('a legenda curta fica SEMPRE à vista, logo abaixo do eixo, com os desenhos das marcas (e o link só abre a versão longa)', async () => {
+    const { getByRole } = await abrirTela();
+    await waitFor(() => expect(document.querySelector('.legenda-curta')).toBeTruthy());
+    const curta = document.querySelector('.legenda-curta');
+    expect(curta.hidden).toBe(false);
+    expect(curta.textContent).toMatch(/aviso de compra/);
+    expect(curta.textContent).toMatch(/aviso de venda/);
+    await waitFor(() => expect(curta.textContent).toMatch(/1ª meta.*2ª meta.*proteção.*entrada.*preço agora/));
+    expect(curta.querySelectorAll('svg').length).toBeGreaterThanOrEqual(7);
+    // vem antes das tiras
+    expect(curta.compareDocumentPosition(document.querySelector('.tiras')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const longa = document.querySelector('.legenda');
+    expect(longa.hidden).toBe(true);
+    fireEvent.click(getByRole('button', { name: 'Legenda completa' }));
+    expect(longa.hidden).toBe(false);
+  });
+
+  it('a legenda curta fala a língua da lente: Simples (proteção, 1ª meta) e Completo (stop, TP1)', async () => {
+    const { getByRole } = await abrirTela();
+    await waitFor(() => expect(document.querySelector('.legenda-curta').textContent).toMatch(/proteção/));
+    fireEvent.click(getByRole('button', { name: 'Completo' }));
+    expect(document.querySelector('.legenda-curta').textContent).toMatch(/stop/);
+    expect(document.querySelector('.legenda-curta').textContent).toMatch(/TP1.*TP2/);
+  });
+
+  it('o cabeçalho tem hierarquia: sem o rótulo "Lente" e sem o selo "V"; o seletor tem nome claro; "Sinais para conferir" é o botão de peso médio; Opções é só o ícone', async () => {
+    const { getByRole, findByRole } = await abrirTela();
+    const cab = document.querySelector('.cabeca');
+    expect(cab.textContent).not.toMatch(/\bLente\b/);
+    expect(cab.querySelector('kbd')).toBeNull();
+    expect(getByRole('group', { name: /Escolher a lente da tela: Simples .* Completo .* tecla V/ })).toBeTruthy();
+    expect(await findByRole('button', { name: /^Sinais para conferir \(\d+\)$/ })).toBeTruthy();
+    const opc = getByRole('button', { name: /Opções da tela/ });
+    expect(opc.textContent.trim()).toBe('');
+    fireEvent.click(opc);
+    expect(document.querySelector('.menu-dica').textContent).toMatch(/tecla V/);
+  });
+
+  it('a gaveta dos lembretes explica o que são os sinais, em uma frase', async () => {
+    const { findByRole } = await abrirTela();
+    fireEvent.click(await findByRole('button', { name: /^Sinais para conferir \(\d+\)$/ }));
+    const gaveta = await findByRole('dialog');
+    expect(gaveta.textContent).toMatch(/São sinais que o sistema achou e que ainda não viraram operação\. Só lembrete; nada é obrigatório\./);
+  });
+
+  it('linguagem do Simples: "Apostando na alta/queda" (o Completo mantém "Compra/Venda"); "Operações simuladas…" visível sob o veredito', async () => {
+    const { getByRole } = await abrirTela();
+    await waitFor(() => expect(document.querySelector('.tira[data-op="sim"]')).toBeTruthy());
+    expect(document.querySelector('.tira[data-op="sim"] .tira-lado').textContent).toMatch(/^Apostando na (alta|queda)/);
+    expect(document.querySelector('.veredito-simulado').textContent).toBe('Operações simuladas pelo painel: nenhum dinheiro real é movido.');
+    expect(document.querySelector('.veredito').textContent).not.toMatch(/Só informa/);
+    fireEvent.click(getByRole('button', { name: 'Completo' }));
+    expect(document.querySelector('.tira[data-op="sim"] .tira-lado').textContent).toMatch(/^(Compra|Venda)/);
+  });
+
+  it('o evento da agenda aparece por extenso, ancorado na borda direita com seta quando está fora das 24 h', async () => {
+    await abrirTela();
+    await waitFor(() => expect(document.querySelector('.eixo-fora')).toBeTruthy());
+    const fora = document.querySelector('.eixo-fora');
+    expect(fora.textContent).toMatch(/^Inflação dos EUA \(CPI\) em \d+d \d+h$/);
+    expect(fora.querySelector('svg.lucide-chevron-right')).toBeTruthy();
+    expect(document.querySelector('.eixo').textContent).not.toMatch(/\bCPI \d/);
+  });
+
+  it('os filtros são botões segmentados (chips) com aria-pressed, e não selects nativos', async () => {
+    const { getByRole } = await abrirTela();
+    await waitFor(() => expect(tiras().length).toBeGreaterThan(0));
+    fireEvent.click(getByRole('button', { name: /Filtros e ordem/ }));
+    expect(document.querySelector('.filtros-corpo select')).toBeNull();
+    const grupo = getByRole('group', { name: 'Mostrar' });
+    expect(within(grupo).getByRole('button', { name: 'Todas' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(grupo).getByRole('button', { name: 'Venda' }));
+    expect(within(grupo).getByRole('button', { name: 'Venda' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(grupo).getByRole('button', { name: 'Todas' }).getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelector('.filtros-resumo').textContent).toMatch(/venda/);
+    fireEvent.click(within(getByRole('group', { name: 'Ordem' })).getByRole('button', { name: 'Maior nota' }));
+    expect(document.querySelector('.filtros-resumo').textContent).toMatch(/ordem por nota/);
   });
 });
 

@@ -721,7 +721,7 @@ export function linhasDosNumeros(r) {
     { id: 'alta', termo: 'Prioridade alta', valor: n(r.prioridadeAlta.n), nomes: nomes(r.prioridadeAlta), explicacao: 'aviso forte ou operação com nota 85 ou mais' },
     { id: 'aguardando', termo: 'Aguardando', valor: n(r.aguardando.n), nomes: nomes(r.aguardando), explicacao: 'tem aviso, mas ainda não tem operação aberta' },
     { id: 'hoje', termo: 'Avisos novos hoje', valor: n(r.avisosHoje), nomes: '', explicacao: 'avisos do Range Filter que chegaram desde a meia-noite de Brasília' },
-    { id: 'conferir', termo: 'Para você conferir', valor: n(r.paraConferir), nomes: '', explicacao: 'sinais fortes esperando o seu “visto” (só lembrete, não muda nenhuma operação)' },
+    { id: 'conferir', termo: 'Sinais para conferir', valor: n(r.paraConferir), nomes: '', explicacao: 'sinais fortes esperando o seu “visto” (só lembrete, não muda nenhuma operação)' },
     { id: 'historico', termo: 'Histórico de avisos', valor: r.nulos ? '—' : `${r.historico.compra} de compra e ${r.historico.venda} de venda`, nomes: '', explicacao: 'os 50 avisos mais recentes do Range Filter' },
     { id: 'moedas', termo: 'Moedas vigiadas', valor: n(r.monitoradas), nomes: '', explicacao: r.nulos || em === null || em === undefined ? 'moedas ligadas em Ativos' : `moedas ligadas em Ativos; ${em} com dado em dia` },
   ];

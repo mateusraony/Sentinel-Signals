@@ -113,6 +113,12 @@ describe('contraste dos tokens da Ronda (WCAG)', () => {
 
   for (const [tema, t] of Object.entries(TEMAS)) {
     describe(`tema ${tema}: regras da paleta v3`, () => {
+      it('o cinza secundário (notas e rótulos pequenos) é mais claro que o mínimo: >= 9:1 sobre fundo, superfície e passado e >= 8:1 sobre a superfície alta (grafite e escuro)', () => {
+        if (tema === 'claro') return;
+        for (const s of ['r-fundo', 'r-superficie', 'r-faixa-passado']) expect(contraste(t['r-texto-suave'], t[s]), `${tema}: suave sobre ${s}`).toBeGreaterThanOrEqual(9);
+        expect(contraste(t['r-texto-suave'], t['r-superficie-alta']), `${tema}: suave sobre superfície alta`).toBeGreaterThanOrEqual(8);
+      });
+
       it('o trilho (réguas e marcas neutras) tem >= 3:1 sobre fundo, superfície e o passado da faixa', () => {
         for (const s of ['r-fundo', 'r-superficie', 'r-faixa-passado']) expect(contraste(t['r-trilho'], t[s]), `${tema}: trilho sobre ${s}`).toBeGreaterThanOrEqual(3);
       });

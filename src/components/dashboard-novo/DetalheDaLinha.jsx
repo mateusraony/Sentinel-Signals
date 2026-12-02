@@ -104,7 +104,7 @@ export default function DetalheDaLinha({ linha, agoraMs, lente, atencao, pendent
 
       {pendentes.length > 0 && (
         <div className="detalhe-lembretes">
-          <h4 className="detalhe-subtitulo">Para você conferir ({pendentes.length})</h4>
+          <h4 className="detalhe-subtitulo">Sinais para conferir ({pendentes.length})</h4>
           <ul className="lembretes">
             {pendentes.map((t) => <Lembrete key={t.id} tarefa={t} agoraMs={agoraMs} revisar={revisar} revisando={revisando} />)}
           </ul>

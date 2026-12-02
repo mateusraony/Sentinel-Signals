@@ -36,11 +36,21 @@ export function Losango({ cheio = false, feito = false, tamanho = 16 }) {
   );
 }
 
-/** Proteção atual (o stop): uma barra vertical cheia, grossa — diferente do tracinho fino do zero (a entrada). */
+/** Proteção atual (o stop): barra grossa com uma TAMPA em cima (um "T" invertido), bem diferente do tracinho vazado da entrada. */
 export function Prumo({ tamanho = 16 }) {
   return (
     <svg {...base} width={tamanho} height={tamanho} className="marca marca-prumo">
-      <rect x="5.6" y="1.2" width="4.8" height="13.6" rx="1.6" fill="currentColor" />
+      <rect x="2.4" y="0.8" width="11.2" height="3" rx="1.2" fill="currentColor" />
+      <rect x="5.6" y="2" width="4.8" height="13.2" rx="1.4" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Entrada (o zero do Fio): um tracinho fino VAZADO (só o contorno), sempre acompanhado do texto "entrada". */
+export function Entrada({ tamanho = 16 }) {
+  return (
+    <svg {...base} width={tamanho} height={tamanho} className="marca marca-entrada">
+      <rect x="6.4" y="1.8" width="3.2" height="12.4" rx="0.8" fill="none" stroke="currentColor" strokeWidth="1.3" />
     </svg>
   );
 }

@@ -81,6 +81,12 @@ describe('casco por rota: menu lateral e barra de baixo', () => {
     const barra = container.querySelector('nav.md\\:hidden');
     expect(barra.querySelectorAll('a span.text-\\[11px\\]').length).toBe(5);
     expect(barra.textContent).toMatch(/Mais/);
+    // a barra de baixo é OPACA na Ronda (o texto da página não vaza por baixo dela)
+    expect(barra.style.background).toBe('rgb(24, 23, 21)');
+    expect(barra.style.borderTop).toMatch(/0\.22/);
+    // a barra de baixo é OPACA na Ronda (o texto da página não vaza por baixo dela)
+    expect(barra.style.background).toBe('rgb(24, 23, 21)');
+    expect(barra.style.borderTop).toMatch(/0\.22/);
     expect(rotulosVisiveis(container)).toBeGreaterThan(0);
   });
 
@@ -91,6 +97,10 @@ describe('casco por rota: menu lateral e barra de baixo', () => {
     expect(aside.className).not.toMatch(/w-\[76px\]/);
     expect(container.querySelectorAll('span.text-\\[11px\\]').length).toBe(0);
     expect(container.querySelector('nav.md\\:hidden').textContent).toBe('');
+    // nas outras rotas a barra continua translúcida, como antes
+    expect(container.querySelector('nav.md\\:hidden').style.background).toMatch(/0\.92/);
+    // nas outras rotas a barra continua translúcida, como antes
+    expect(container.querySelector('nav.md\\:hidden').style.background).toMatch(/0\.92/);
   });
 });
 
