@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { backend } from '@/api/entities';
 import { Bug, X, Trash2 } from 'lucide-react';
 import moment from 'moment';
 import { POLL_DIAGNOSTIC_MS } from '@/lib/pollingIntervals';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { EVENTO_ABRIR_DEPURACAO } from './cascoRonda';
 
 const LEVEL_CONFIG = {
   error: { color: '#e06a5b', label: 'ERR', bg: 'rgba(224,106,91,0.1)', border: 'rgba(224,106,91,0.25)' },
@@ -13,8 +14,17 @@ const LEVEL_CONFIG = {
   debug: { color: 'rgba(255,255,255,0.55)', label: 'DBG', bg: 'rgba(255,255,255,0.04)', border: 'rgba(255,255,255,0.07)' },
 };
 
-export default function DebugLogButton() {
+/**
+ * `ocultarBotao`: na tela Ronda o botão flutuante (que cobria o canto da tela) some; o painel continua existindo e abre pelo link
+ * "Reportar problema" do rodapé da tela, que dispara o evento `app-open-debug-log`. Padrão `false`: o resto do app não muda.
+ */
+export default function DebugLogButton({ ocultarBotao = false }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const abrir = () => setOpen(true);
+    window.addEventListener(EVENTO_ABRIR_DEPURACAO, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_DEPURACAO, abrir);
+  }, []);
   const [filter, setFilter] = useState('error'); // default mostra só erros
 
   const { data: logs = [] } = useQuery({
@@ -45,6 +55,7 @@ export default function DebugLogButton() {
           mesmo padrão já usado em AppLayout.jsx (`pb-16 md:pb-0`) e no
           Toast do shadcn/ui (posição por breakpoint). */}
       {/* Floating button */}
+      {!ocultarBotao && (
       <Tooltip>
         <TooltipTrigger asChild>
           <button
@@ -69,6 +80,7 @@ export default function DebugLogButton() {
           Debug Log
         </TooltipContent>
       </Tooltip>
+      )}
 
       {/* Panel — bottom-32/md:bottom-20 acompanha o botão acima (mesmo
           achado pós-M-10); a classe anterior (`bottom-18`) não existe na

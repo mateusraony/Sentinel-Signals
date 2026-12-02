@@ -11,7 +11,7 @@ import { stopPosture, usablePrice, describeProximity } from '@/lib/priceProximit
 import { stopOutcomeIfHit } from '@/lib/stopGuarantee';
 import { assetDataQuality } from '@/lib/assetDataQuality';
 import { EVENT_META, formatCountdown } from '@/lib/marketContextBand';
-import { isClosedOp, getClosedAt } from '@/lib/tradeMetrics';
+import { isClosedOp, getClosedAt, classifyOutcome } from '@/lib/tradeMetrics';
 import { closesFullyAtTp1 } from '@/lib/opExitRules';
 import { closedReasonLabel } from '@/lib/eventTimeline';
 
@@ -64,12 +64,15 @@ export function fmtR(r, casas = 2, espaco = false) {
   return `${sinal}${fmtDecimal(Math.abs(r), casas)}${espaco ? ' ' : ''}R`;
 }
 
-/** Preço com casas pela grandeza (mesma escala do painel, mas com vírgula decimal). */
+/**
+ * Preço em dólar no formato único da tela: "US$ 3.288,00". Duas casas a partir de 10, quatro abaixo de 10 e seis abaixo de 0,01
+ * (moedas baratas precisam de mais casas). Vírgula decimal e ponto de milhar.
+ */
 export function fmtPreco(valor) {
   const n = usablePrice(valor);
   if (n === null) return '—';
-  const casas = n >= 100 ? 2 : n >= 1 ? 4 : n >= 0.01 ? 5 : 6;
-  return `$${n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })}`;
+  const casas = n >= 10 ? 2 : n >= 0.01 ? 4 : 6;
+  return `US$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })}`;
 }
 
 /** "há 7 h", "há 2 dias", "há 12 min" — idade curta. */
@@ -280,7 +283,7 @@ export function montarFaixa({ agoraMs, sinais = [], operacoes = [], eventos = nu
     .filter((o) => isClosedOp(o))
     .map((o) => ({ o, abertaEm: msDe(o.created_date), fechouEm: msDe(getClosedAt(o)) }))
     .filter(({ abertaEm, fechouEm }) => abertaEm !== null && fechouEm !== null && fechouEm >= inicioMs && fechouEm <= agoraMs && abertaEm <= fechouEm)
-    .map(({ o, abertaEm, fechouEm }) => barra(o, abertaEm, fechouEm, { desfecho: desfechoDaOperacao(o) }))
+    .map(({ o, abertaEm, fechouEm }) => barra(o, abertaEm, fechouEm, { desfecho: desfechoDaOperacao(o), resultado: classifyOutcome(o) }))
     .sort((a, b) => a.abertaEm - b.abertaEm);
 
   const lista = Array.isArray(eventos) ? eventos : [];
@@ -603,84 +606,6 @@ export function opsSemLinha({ opsAtivas = [], ativos = [], precos = {} } = {}) {
 
 const plural = (n, um, varios) => (n === 1 ? um : varios);
 
-/**
- * "Para você conferir": os sinais de alta prioridade (VerificationTask pendentes) são só um LEMBRETE — não mudam nenhuma operação e nunca
- * competem com a frase de estado. Por isso vêm numa frase PRÓPRIA (`lembrete`), sem alarme, separada de `texto`.
- */
-export function frasePraConferir(n) {
-  if (!ehNumero(n) || n <= 0) return null;
-  return `${n} ${n === 1 ? 'sinal espera' : 'sinais esperam'} a sua conferência (só lembrete).`;
-}
-
-/**
- * A frase do topo, gerada dos dados reais. `entrada`:
- *  - carregando / erro: estado da carga (erro = nada carregou e não sobrou cache).
- *  - monitoradas: quantas moedas.
- *  - linhas: as linhas já montadas (`construirLinhas`).
- *  - dadosAtrasados: quantas moedas estão com leitura atrasada/falha/sem leitura.
- *  - opsExtras: operações abertas sem linha (moeda desativada em Ativos), de `opsSemLinha`; contam na frase e no "perto do stop".
- *  - paraConferir: quantos sinais esperam conferência (só vira o `lembrete`; `null` = não sei, e nada é dito).
- * Ordem de gravidade: erro > carregando > operação perto do stop > dados atrasados > operação sem cotação > tudo em ordem.
- * @returns {{ tom: 'carregando'|'erro'|'atencao'|'ok'|'calmo', texto: string, lembrete: string | null }}
- */
-export function fraseDeEstado({ carregando = false, erro = false, monitoradas = 0, linhas = [], dadosAtrasados = 0, opsExtras = [], paraConferir = null } = {}) {
-  if (erro) {
-    return { tom: 'erro', texto: 'Não consegui carregar os dados agora. Por isso não dá para dizer se algo exige atenção.', lembrete: null };
-  }
-  if (carregando) {
-    return { tom: 'carregando', texto: 'Conferindo a ronda…', lembrete: null };
-  }
-  if (monitoradas === 0) {
-    return { tom: 'calmo', texto: 'Nenhuma moeda está sendo vigiada ainda. Adicione moedas em Ativos para o app começar a ronda.', lembrete: null };
-  }
-  const lembrete = frasePraConferir(paraConferir);
-  const ops = [...linhas.filter((l) => l.op), ...opsExtras];
-  const perto = ops.filter((l) => l.perto);
-  const semCotacao = ops.filter((l) => l.preco === null);
-  const esperando = linhas.filter((l) => !l.op && l.fase?.phase === SIGNAL_PHASE.WAITING).length;
-
-  if (perto.length > 0) {
-    const nomes = perto.map((l) => l.simbolo).join(', ');
-    const pct = distanciaAoStop(perto[0].op, perto[0].preco)?.pctDoPreco;
-    return {
-      tom: 'atencao',
-      texto: perto.length === 1
-        ? `Atenção: ${nomes} está perto do stop${pct !== undefined ? ` (a ${fmtPct(pct, 1)} do preço)` : ''}. O app registra o stop sozinho.`
-        : `Atenção: ${perto.length} operações perto do stop (${nomes}). O app registra os stops sozinho.`,
-      lembrete,
-    };
-  }
-  if (dadosAtrasados > 0) {
-    return {
-      tom: 'atencao',
-      texto: `Atenção: os dados de ${dadosAtrasados} ${plural(dadosAtrasados, 'moeda estão', 'moedas estão')} atrasados. Confira antes de confiar no que a tela mostra.`,
-      lembrete,
-    };
-  }
-  if (ops.length > 0) {
-    const abertas = `${ops.length} ${plural(ops.length, 'operação aberta', 'operações abertas')}`;
-    if (semCotacao.length > 0) {
-      return {
-        tom: 'atencao',
-        texto: `Atenção: ${abertas}. Não consegui a cotação ao vivo de ${semCotacao.map((l) => l.simbolo).join(', ')}, então não dá para conferir o stop agora.`,
-        lembrete,
-      };
-    }
-    const desativada = opsExtras.length > 0
-      ? ` ${opsExtras.length === 1 ? '1 delas é' : `${opsExtras.length} delas são`} de ${opsExtras.length === 1 ? 'uma moeda desativada' : 'moedas desativadas'} em Ativos.`
-      : '';
-    return { tom: 'ok', texto: `Tudo em ordem. ${abertas}, nenhuma exige ação.${desativada}`, lembrete };
-  }
-  if (esperando > 0) {
-    return {
-      tom: 'calmo',
-      texto: `Sem operação aberta. ${esperando} ${plural(esperando, 'aviso esperando', 'avisos esperando')} confirmação do app — nada a fazer por enquanto.`,
-      lembrete,
-    };
-  }
-  return { tom: 'calmo', texto: `Sem operação aberta e nenhum aviso esperando. O app segue vigiando ${monitoradas} ${plural(monitoradas, 'moeda', 'moedas')}.`, lembrete };
-}
-
 /* ───────────────────────────── "Precisa de atenção": só o que exige olhar ───────────────────────────── */
 
 /**
@@ -783,35 +708,20 @@ export function resumoNumerico({ ativos = [], sinais = [], operacoes = [], pende
 }
 
 /**
- * Os 3 contadores grandes do topo: operações abertas, avisos novos hoje e moedas vigiadas. Com `nulos` (carregando ou falha de carga) viram "—".
- * `opsAbertas` vem de fora porque inclui a operação de moeda desativada (que não tem linha).
- * @returns {{ id: string, valor: string, rotulo: string }[]}
- */
-export function contadoresDoTopo({ opsAbertas = null, resumo }) {
-  const v = (n) => (resumo.nulos || n === null || n === undefined ? '—' : String(n));
-  const ops = opsAbertas ?? resumo.opsAbertas.n;
-  return [
-    { id: 'ops', valor: v(ops), rotulo: ops === 1 ? 'operação aberta' : 'operações abertas' },
-    { id: 'hoje', valor: v(resumo.avisosHoje), rotulo: resumo.avisosHoje === 1 ? 'aviso novo hoje' : 'avisos novos hoje' },
-    { id: 'moedas', valor: v(resumo.monitoradas), rotulo: resumo.monitoradas === 1 ? 'moeda vigiada' : 'moedas vigiadas' },
-  ];
-}
-
-/**
  * "Ver os números": cada número com o nome que o Dashboard atual usa, o valor e a explicação em linguagem simples. Palavras DIFERENTES para
  * contagens diferentes ("avisos novos hoje", "para você conferir", "histórico de avisos"). `nomes` já vem cortado em 3, com "+N".
  * @returns {{ id: string, termo: string, valor: string, nomes: string, explicacao: string }[]}
  */
 export function linhasDosNumeros(r) {
   const n = (v) => (r.nulos || v === null || v === undefined ? '—' : String(v));
-  const nomes = (bloco) => (!r.nulos && bloco.n > 0 && bloco.texto ? `(${bloco.texto})` : '');
+  const nomes = (bloco) => (!r.nulos && bloco.n > 0 && bloco.texto ? bloco.texto : '');
   const em = r.ativosEmDia;
   return [
     { id: 'ops', termo: 'Operações abertas', valor: n(r.opsAbertas.n), nomes: nomes(r.opsAbertas), explicacao: 'posições virtuais que o app abriu e está acompanhando' },
     { id: 'alta', termo: 'Prioridade alta', valor: n(r.prioridadeAlta.n), nomes: nomes(r.prioridadeAlta), explicacao: 'aviso forte ou operação com nota 85 ou mais' },
     { id: 'aguardando', termo: 'Aguardando', valor: n(r.aguardando.n), nomes: nomes(r.aguardando), explicacao: 'tem aviso, mas ainda não tem operação aberta' },
     { id: 'hoje', termo: 'Avisos novos hoje', valor: n(r.avisosHoje), nomes: '', explicacao: 'avisos do Range Filter que chegaram desde a meia-noite de Brasília' },
-    { id: 'conferir', termo: 'Para você conferir', valor: n(r.paraConferir), nomes: '', explicacao: 'sinais fortes esperando o seu “já vi” (só lembrete, não muda nenhuma operação)' },
+    { id: 'conferir', termo: 'Para você conferir', valor: n(r.paraConferir), nomes: '', explicacao: 'sinais fortes esperando o seu “visto” (só lembrete, não muda nenhuma operação)' },
     { id: 'historico', termo: 'Histórico de avisos', valor: r.nulos ? '—' : `${r.historico.compra} de compra e ${r.historico.venda} de venda`, nomes: '', explicacao: 'os 50 avisos mais recentes do Range Filter' },
     { id: 'moedas', termo: 'Moedas vigiadas', valor: n(r.monitoradas), nomes: '', explicacao: r.nulos || em === null || em === undefined ? 'moedas ligadas em Ativos' : `moedas ligadas em Ativos; ${em} com dado em dia` },
   ];
@@ -819,7 +729,7 @@ export function linhasDosNumeros(r) {
 
 /** O mesmo resumo como texto corrido simples (testes e leitor de tela). */
 export function textoDoResumo(r) {
-  return linhasDosNumeros(r).map((l) => `${l.termo} (${l.explicacao}): ${l.valor}${l.nomes ? ` ${l.nomes}` : ''}.`).join(' ');
+  return linhasDosNumeros(r).map((l) => `${l.termo} (${l.explicacao}): ${l.valor}${l.nomes ? ` (${l.nomes})` : ''}.`).join(' ');
 }
 
 /* ───────────────────────────── risco da carteira: uma linha ───────────────────────────── */
@@ -846,6 +756,10 @@ export function textoRiscoDaCarteira(c) {
 }
 
 /* ───────────────────────────── detalhes de uma operação (nível profissional) ───────────────────────────── */
+
+/** O "R" explicado em uma frase (usado onde o R aparece). */
+export const TEXTO_DO_R = 'R é quantas vezes o risco inicial da operação: +1 R quer dizer que ganhou o mesmo que arriscava; −1 R, que perdeu o que arriscava. Conta bruta, sem taxas.';
+
 
 /** Resultado em aberto em % e em R (bruto, sem taxas) — mesma conta do cartão de operação (`describeProximity`). */
 export function resultadoEmAberto(op, preco) {
@@ -883,10 +797,17 @@ export function colunasDaOperacao(op, preco, agoraMs) {
 
 /**
  * O primeiro nível da linha aberta: 3 frases simples — quanto está ganhando ou perdendo, onde encerra com perda (ou com o lucro já protegido) e
- * onde realiza lucro. Sem "R" aqui: o R fica em "Mais detalhes", com explicação.
+ * onde realiza lucro. Sem "R" aqui: o R fica na gaveta "Tudo sobre", com explicação.
+ * `lente`: 'simples' fala "proteção" e "1ª meta"; 'completo' fala "stop" e "TP1" (mesmas frases, vocabulário da lente).
  * @returns {{ chave: 'resultado'|'perda'|'lucro', titulo: string, texto: string }[]}
  */
-export function tresFrasesDaOperacao(op, preco) {
+export function tresFrasesDaOperacao(op, preco, lente = 'completo') {
+  const simples = lente === 'simples';
+  const Stop = simples ? 'A proteção' : 'O stop';
+  const stopNome = simples ? 'a proteção' : 'o stop';
+  const alvo1 = simples ? 'A 1ª meta' : 'O TP1';
+  const alvo2 = simples ? 'a 2ª meta' : 'o TP2';
+  const Alvo2 = simples ? 'A 2ª meta' : 'O TP2';
   const compra = op.side !== 'SELL';
   const entrada = usablePrice(op.entry_price);
   const p = usablePrice(preco);
@@ -902,20 +823,20 @@ export function tresFrasesDaOperacao(op, preco) {
 
   let perda;
   const verbo = compra ? 'cair' : 'subir';
-  if (postura === 'locked') perda = `O stop (${stop}) já protege o lucro: se o preço voltar até ele, a operação ainda fecha com ${saida ? fmtPctComSinal(saida.pct) : 'lucro'}.`;
-  else if (postura === 'breakeven') perda = `O stop (${stop}) está na entrada: se o preço voltar até ele, a operação fecha sem perda.`;
-  else perda = `Se o preço ${verbo} até o stop (${stop}), a perda fica em ${saida && saida.kind === 'loss' ? fmtPct(saida.pct) : 'o risco planejado'}.`;
+  if (postura === 'locked') perda = `${Stop} (${stop}) já protege o lucro: se o preço voltar até ${simples ? 'ela' : 'ele'}, a operação ainda fecha com ${saida ? fmtPctComSinal(saida.pct) : 'lucro'}.`;
+  else if (postura === 'breakeven') perda = `${Stop} (${stop}) está na entrada: se o preço voltar até ${simples ? 'ela' : 'ele'}, a operação fecha sem perda.`;
+  else perda = `Se o preço ${verbo} até ${stopNome} (${stop}), a perda fica em ${saida && saida.kind === 'loss' ? fmtPct(saida.pct) : 'o risco planejado'}.`;
 
   let lucro;
   if (op.tp1_hit === true) {
     const parcial = ehNumero(op.partial_percent) ? op.partial_percent : 50;
     const runner = ehNumero(op.runner_percent) ? op.runner_percent : 100 - parcial;
     lucro = closesFullyAtTp1(op)
-      ? `O alvo 1 (${fmtPreco(op.tp1)}) já saiu e fechou a operação inteira.`
-      : `O alvo 1 (${fmtPreco(op.tp1)}) já saiu: ${parcial}% da posição foi realizada e ${runner}% segue aberta (runner). O alvo 2 está em ${fmtPreco(op.tp2)}.`;
+      ? `${alvo1} (${fmtPreco(op.tp1)}) já saiu e fechou a operação inteira.`
+      : `${alvo1} (${fmtPreco(op.tp1)}) já saiu: ${parcial}% da posição foi realizada e ${runner}% segue aberta (runner). ${Alvo2} está em ${fmtPreco(op.tp2)}.`;
   }
-  else if (closesFullyAtTp1(op)) lucro = `O alvo 1 (${fmtPreco(op.tp1)}) fecha a operação inteira com lucro.`;
-  else lucro = `O alvo 1 está em ${fmtPreco(op.tp1)} (realiza parte do lucro) e o alvo 2 em ${fmtPreco(op.tp2)}.`;
+  else if (closesFullyAtTp1(op)) lucro = `${alvo1} (${fmtPreco(op.tp1)}) fecha a operação inteira com lucro.`;
+  else lucro = `${alvo1} está em ${fmtPreco(op.tp1)} (realiza parte do lucro) e ${alvo2} em ${fmtPreco(op.tp2)}.`;
 
   return [
     { chave: 'resultado', titulo: 'Agora', texto: resultado },

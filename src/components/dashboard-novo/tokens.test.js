@@ -41,7 +41,7 @@ export const contraste = (a, b) => {
 };
 
 const SUPERFICIES = ['r-fundo', 'r-superficie', 'r-superficie-alta', 'r-faixa-passado'];
-const SINAIS = ['r-compra', 'r-venda', 'r-atencao', 'r-info'];
+const SINAIS = ['r-ganho', 'r-perda', 'r-atencao', 'r-info'];
 // Grafite e escuro são os temas do seletor: texto pequeno ali exige 7:1. O claro é experimental (4,5:1).
 const MINIMO_TEXTO = { grafite: 7, escuro: 7, claro: 4.5 };
 
@@ -55,7 +55,7 @@ describe('contraste dos tokens da Ronda (WCAG)', () => {
     const minimo = MINIMO_TEXTO[tema];
     describe(`tema ${tema}`, () => {
       it('define todos os tokens de cor esperados', () => {
-        for (const k of ['r-fundo', 'r-superficie', 'r-superficie-alta', 'r-faixa-passado', 'r-borda', 'r-linha', 'r-texto', 'r-texto-suave', 'r-controle', 'r-foco', 'r-agora', ...SINAIS, ...SINAIS.map((s) => `${s}-fundo`)]) {
+        for (const k of ['r-fundo', 'r-superficie', 'r-superficie-alta', 'r-faixa-passado', 'r-borda', 'r-linha', 'r-trilho', 'r-texto', 'r-texto-suave', 'r-controle', 'r-foco', 'r-agora', ...SINAIS, ...SINAIS.map((s) => `${s}-fundo`)]) {
           expect(t[k], `${tema}: falta ${k}`).toMatch(/^#[0-9a-f]{6}$/i);
         }
       });
@@ -100,6 +100,49 @@ describe('contraste dos tokens da Ronda (WCAG)', () => {
       });
     });
   }
+
+
+  const matiz = (hex) => {
+    const [r, g, b] = rgb(hex).map((v) => v / 255);
+    const max = Math.max(r, g, b); const min = Math.min(r, g, b); const d = max - min;
+    if (d === 0) return 0;
+    let h;
+    if (max === r) h = ((g - b) / d) % 6; else if (max === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  };
+
+  for (const [tema, t] of Object.entries(TEMAS)) {
+    describe(`tema ${tema}: regras da paleta v3`, () => {
+      it('o trilho (réguas e marcas neutras) tem >= 3:1 sobre fundo, superfície e o passado da faixa', () => {
+        for (const s of ['r-fundo', 'r-superficie', 'r-faixa-passado']) expect(contraste(t['r-trilho'], t[s]), `${tema}: trilho sobre ${s}`).toBeGreaterThanOrEqual(3);
+      });
+
+      it('o ponteiro "agora" e o foco usam o âmbar (no claro o foco é azul, para não sumir no fundo claro) e o âmbar tem >= 3:1', () => {
+        if (tema !== 'claro') expect(t['r-foco']).toBe(t['r-agora']);
+        for (const s of ['r-fundo', 'r-faixa-passado']) expect(contraste(t['r-agora'], t[s]), `${tema}: agora sobre ${s}`).toBeGreaterThanOrEqual(3);
+      });
+
+      it('ATENÇÃO nunca usa o âmbar do agora: o tom é diferente (matiz a pelo menos 60 graus) e nenhum resultado (ganho/perda) usa o âmbar', () => {
+        const dist = (a, b) => { const d = Math.abs(matiz(a) - matiz(b)); return Math.min(d, 360 - d); };
+        expect(dist(t['r-atencao'], t['r-agora']), `${tema}: atenção × agora`).toBeGreaterThanOrEqual(60);
+        expect(dist(t['r-ganho'], t['r-agora'])).toBeGreaterThanOrEqual(60);
+        expect(dist(t['r-perda'], t['r-agora'])).toBeGreaterThanOrEqual(25);
+      });
+
+      it('ganho e perda são distinguíveis entre si (matiz) e do atenção', () => {
+        const dist = (a, b) => { const d = Math.abs(matiz(a) - matiz(b)); return Math.min(d, 360 - d); };
+        expect(dist(t['r-ganho'], t['r-perda'])).toBeGreaterThanOrEqual(90);
+        expect(dist(t['r-atencao'], t['r-perda'])).toBeGreaterThanOrEqual(25);
+      });
+    });
+  }
+
+  it('há uma família de fonte só (Atkinson Hyperlegible Next), sem serifa e sem a IBM Plex Serif', () => {
+    const bruto = readFileSync(join(dir, 'tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(bruto).toMatch(/--r-fonte:\s*'Atkinson Hyperlegible Next Variable'/);
+    expect(bruto).not.toMatch(/serif'|Plex Serif|Georgia/);
+    expect((bruto.match(/--r-fonte[\w-]*:/g) ?? []).length).toBe(1);
+  });
 
   it('o tema claro está marcado como experimental no tokens.css e o seletor só mostra grafite e escuro', () => {
     const bruto = readFileSync(join(dir, 'tokens.css'), 'utf8');

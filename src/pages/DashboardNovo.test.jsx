@@ -3,7 +3,7 @@
  *
  * Smoke test da tela "Ronda" (rota /dashboard-novo), no mesmo estilo de `pagesSmoke.test.jsx`: duas variantes (dados vazios e
  * dados presentes), falha explícita em erro de console, e algumas asserções de conteúdo sobre as regras da tela
- * (contagem nunca "0" enquanto carrega, acordeão com aria-expanded, "Abrir tudo", tema por atributo).
+ * (contagem nunca "0" enquanto carrega, tira com aria-expanded, lente Simples/Completo, gavetas, capítulos, tema por atributo).
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -87,170 +87,278 @@ describe.each([
   });
 });
 
+const abrirTela = async () => {
+  const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
+  return renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
+};
+const veredictoPronto = () => waitFor(() => expect(document.querySelector('.veredito-titulo').textContent).toMatch(/Nada a fazer agora|Atenção/));
+const raiz = () => document.querySelector('[data-testid="ronda-raiz"]');
+const tiras = () => [...document.querySelectorAll('.tira')];
+const botaoDaTira = (t) => t.querySelector('.tira-botao');
+
+describe.each([['simples'], ['completo']])('Ronda — a tela inteira nas duas lentes (%s)', (lente) => {
+  beforeEach(() => { estado.populated = true; window.localStorage.setItem('sentinel-ronda-lente', lente); });
+
+  it('renderiza com dados sem erro de console e a lente fica marcada', async () => {
+    const { findByRole, getByRole } = await abrirTela();
+    expect(await findByRole('heading', { level: 1, name: 'Início' })).toBeTruthy();
+    await waitFor(() => expect(tiras().length).toBeGreaterThan(0));
+    expect(raiz().getAttribute('data-lente')).toBe(lente);
+    expect(getByRole('button', { name: lente === 'simples' ? 'Simples' : 'Completo' }).getAttribute('aria-pressed')).toBe('true');
+    expect(relevantes(), `logou erro:\n${relevantes().join('\n---\n')}`).toEqual([]);
+  });
+
+  it('as colunas da operação aberta usam o vocabulário da lente (Proteção/1ª meta × Stop/TP1) e a linha técnica só existe no Completo', async () => {
+    await abrirTela();
+    await waitFor(() => expect(document.querySelector('.tira[data-op="sim"]')).toBeTruthy());
+    const cab = document.querySelector('.eixo-nums').textContent;
+    if (lente === 'simples') {
+      expect(cab).toMatch(/Proteção/); expect(cab).toMatch(/1ª meta/); expect(cab).not.toMatch(/Stop|TP1/);
+    } else {
+      expect(cab).toMatch(/Stop/); expect(cab).toMatch(/TP1/); expect(cab).not.toMatch(/Proteção|1ª meta/);
+    }
+    const tecnico = document.querySelector('.tira[data-op="sim"] .tira-tecnico');
+    expect(tecnico.getAttribute('data-visivel')).toBe(lente === 'completo' ? 'sim' : 'nao');
+    expect(tecnico.getAttribute('aria-hidden')).toBe(lente === 'completo' ? 'false' : 'true');
+    // a linha da carteira (soma do R) só aparece no Completo
+    await waitFor(() => expect(Boolean(document.querySelector('[data-testid="ronda-carteira"]'))).toBe(lente === 'completo'));
+  });
+});
+
 describe('Ronda — conteúdo', () => {
-  it('com dados: mostra a frase de estado, a faixa da vigília, a lista e as barras recolhidas', async () => {
+  it('com dados: veredito, o instrumento (eixo com o ponteiro AGORA e uma tira por moeda) e os três capítulos', async () => {
     estado.populated = true;
-    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-    const { findByText, getByRole, getAllByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    expect(await findByText(/Tudo em ordem|Atenção|operação aberta|Sem operação/)).toBeTruthy();
-    expect(getByRole('region', { name: /Faixa da vigília/ })).toBeTruthy();
+    const { getByRole } = await abrirTela();
+    await veredictoPronto();
+    expect(getByRole('region', { name: 'Veredito da ronda' })).toBeTruthy();
     expect(getByRole('region', { name: 'Situação por moeda' })).toBeTruthy();
-    // As 4 barras recolhidas, com o resumo de uma linha visível mesmo fechadas.
-    for (const nome of ['Histórico de avisos', 'Agenda dos EUA e últimas divulgações', 'Análise preditiva', 'Desempenho']) {
-      const botao = getAllByRole('button').find((b) => b.textContent.startsWith(nome));
+    await waitFor(() => expect(tiras().length).toBeGreaterThan(0));
+    expect(document.querySelector('.ponteiro-selo').textContent).toMatch(/^Agora \d{2}:\d{2}$/);
+    // Três capítulos, sem número, recolhidos, com o resumo de uma linha visível.
+    for (const nome of ['O que aconteceu', 'O que vem', 'Como o sistema enxerga']) {
+      const botao = within(document.querySelector('.capitulos')).getAllByRole('button').find((b) => b.textContent.startsWith(nome));
       expect(botao, nome).toBeTruthy();
       expect(botao.getAttribute('aria-expanded')).toBe('false');
+      expect(botao.textContent.length).toBeGreaterThan(nome.length + 3);
     }
+    expect(document.querySelectorAll('.capitulo').length).toBe(3);
+    expect(document.querySelector('.capitulos').textContent).not.toMatch(/\b[123]\.\s/);
   });
 
-  it('com dados: a linha da moeda abre com aria-expanded e mostra o nível técnico; "Abrir tudo" abre todas', async () => {
+  it('o que foi CORTADO não existe: contadores grandes, coluna da direita, "Ver os números", "Abrir tudo/Fechar tudo", "Detalhes técnicos/Mais detalhes" na linha', async () => {
     estado.populated = true;
-    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-    const { findAllByRole, getByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    await findAllByRole('listitem');
-    await waitFor(() => expect(document.querySelectorAll('.ronda-linha-botao').length).toBeGreaterThan(0));
-    const botoes = [...document.querySelectorAll('.ronda-linha-botao')];
-    expect(botoes[0].getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(botoes[0]);
-    expect(botoes[0].getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(getByRole('button', { name: /Fechar tudo/ }));
-    expect(botoes[0].getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(getByRole('button', { name: /Abrir tudo/ }));
-    await waitFor(() => {
-      const todos = [...document.querySelectorAll('.ronda-linha-botao')];
-      expect(todos.every((b) => b.getAttribute('aria-expanded') === 'true')).toBe(true);
-    });
-    expect(within(document.querySelector('.ronda-linha')).getByRole('button', { name: 'Detalhes técnicos' })).toBeTruthy();
-    // "Mais detalhes" guarda R, nota, funding, variação e gráficos; o "?" da nota explica que não é chance de ganhar.
-    const primeira = document.querySelector('.ronda-linha');
-    fireEvent.click(within(primeira).getByRole('button', { name: 'Mais detalhes' }));
-    const ajuda = primeira.querySelector('.ronda-mais .ronda-ajuda');
-    expect(ajuda).toBeTruthy();
-    expect(ajuda.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(ajuda);
-    expect(ajuda.getAttribute('aria-expanded')).toBe('true');
-    expect(document.body.textContent).toMatch(/Não é a chance de ganhar/);
+    const { queryByRole } = await abrirTela();
+    await waitFor(() => expect(tiras().length).toBeGreaterThan(0));
+    expect(document.querySelector('.ronda-contadores, .ronda-contador, .ronda-lateral-area')).toBeNull();
+    for (const nome of [/Ver os números/, /Abrir tudo/, /Fechar tudo/, /Detalhes técnicos/, /Mais detalhes/, /Buscar e filtrar$/]) expect(queryByRole('button', { name: nome }), String(nome)).toBeNull();
+    fireEvent.click(botaoDaTira(tiras()[0]));
+    expect(queryByRole('button', { name: /Detalhes técnicos|Mais detalhes/ })).toBeNull();
   });
 
-  it('a contagem nunca mostra "0" enquanto carrega: contadores e "Ver os números" usam "—"', async () => {
+  it('a lente: Simples é o padrão, o clique e a tecla V alternam, a escolha fica salva e a tecla V não rouba a letra de um campo de texto', async () => {
     estado.populated = true;
-    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-    const { getByTestId } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    // Logo após montar, as consultas ainda não responderam.
-    for (const id of ['ops', 'hoje', 'moedas']) expect(getByTestId(`ronda-contador-${id}`).textContent).toMatch(/^—/);
-    const texto = getByTestId('ronda-resumo').textContent;
-    expect(texto).toMatch(/Moedas vigiadas.*—/);
-    expect(texto).not.toMatch(/\b0\b/);
-    expect(document.body.textContent).toMatch(/Conferindo a ronda/);
-    expect(document.querySelector('[data-testid="ronda-carteira"]')).toBeNull();
+    const { getByRole } = await abrirTela();
+    expect(raiz().getAttribute('data-lente')).toBe('simples');
+    fireEvent.click(getByRole('button', { name: 'Completo' }));
+    expect(raiz().getAttribute('data-lente')).toBe('completo');
+    expect(window.localStorage.getItem('sentinel-ronda-lente')).toBe('completo');
+    fireEvent.keyDown(window, { key: 'v' });
+    expect(raiz().getAttribute('data-lente')).toBe('simples');
+    fireEvent.keyDown(window, { key: 'V' });
+    expect(raiz().getAttribute('data-lente')).toBe('completo');
+    const campo = getByRole('searchbox');
+    fireEvent.keyDown(campo, { key: 'v' });
+    expect(raiz().getAttribute('data-lente')).toBe('completo');
+    fireEvent.keyDown(window, { key: 'v', ctrlKey: true });
+    expect(raiz().getAttribute('data-lente')).toBe('completo');
   });
 
-  it('com dados: 3 contadores grandes, o resumo recolhido em "Ver os números" e a frase de estado sem o lembrete misturado', async () => {
+  it('sem localStorage (bloqueado), a lente cai no Simples e a tela renderiza igual', async () => {
     estado.populated = true;
-    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-    const { findByTestId, getByRole, getByTestId } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    const ops = await waitFor(() => { const el = getByTestId('ronda-contador-ops'); expect(el.textContent).not.toMatch(/^—/); return el; });
-    expect(ops.textContent).toMatch(/operaç/);
-    expect(getByTestId('ronda-contador-hoje')).toBeTruthy();
-    expect(getByTestId('ronda-contador-moedas')).toBeTruthy();
-    const verNumeros = getByRole('button', { name: /Ver os números/ });
-    expect(verNumeros.getAttribute('aria-expanded')).toBe('false');
-    expect(getByTestId('ronda-resumo').hidden).toBe(true);
-    fireEvent.click(verNumeros);
-    expect(getByTestId('ronda-resumo').hidden).toBe(false);
-    for (const termo of ['Prioridade alta', 'Aguardando', 'Avisos novos hoje', 'Para você conferir', 'Histórico de avisos']) expect(getByTestId('ronda-resumo').textContent).toContain(termo);
-    // O lembrete é uma frase PRÓPRIA, fora da frase de estado.
-    const lembrete = await findByTestId('ronda-lembrete');
-    expect(lembrete.textContent).toMatch(/esperam? a sua conferência \(só lembrete/);
-    expect(lembrete.closest('.ronda-frase')).toBeNull();
-  });
-
-  it('"Precisa de atenção" só aparece quando há o que olhar, e nunca traz os sinais para conferir; o lembrete fica em "Lembretes e sistema"', async () => {
-    estado.populated = true;
-    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-    const { findByTestId, getByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    // No exemplo a moeda nunca foi lida (sem last_scan_at): isso exige olhar.
-    const atencao = await findByTestId('ronda-atencao');
-    expect(atencao.textContent).toMatch(/ainda sem nenhuma leitura|dados atrasados/);
-    expect(atencao.textContent).not.toMatch(/conferência|Já vi|Ignorar/);
-    const lembretes = getByRole('region', { name: 'Lembretes e sistema' });
-    expect(within(lembretes).getAllByRole('button', { name: 'Já vi' }).length).toBeGreaterThan(0);
-  });
-
-  it('vazio: não existe painel "Precisa de atenção" e não há botão "Escanear agora" (o app já tem o "Scan" no topo)', async () => {
-    estado.populated = false;
-    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-    const { findByText, queryByTestId, queryByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    await findByText(/Nenhuma moeda monitorada/);
-    expect(queryByTestId('ronda-atencao')).toBeNull();
-    expect(queryByRole('button', { name: /Escanear agora/ })).toBeNull();
-    expect(queryByRole('button', { name: 'Comparar' })).toBeTruthy();
-  });
-
-  it('a linha FECHADA de operação aberta já mostra resultado, stop, alvo 1 e há quanto tempo (sem clicar)', async () => {
-    estado.populated = true;
-    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-    const { findByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    await findByRole('heading', { level: 3, name: /BTC — comprado/ });
-    const linha = document.querySelector('.ronda-linha[data-op="sim"]');
-    expect(linha.getAttribute('data-aberta')).toBe('nao');
-    for (const classe of ['.ronda-col-res', '.ronda-col-stop', '.ronda-col-alvo', '.ronda-col-tempo']) expect(linha.querySelector(classe), classe).toBeTruthy();
-    expect(linha.querySelector('.ronda-col-alvo').textContent).toMatch(/saiu/);
-    // O cabeçalho das colunas explica o R (e o "?" é um botão fora das linhas clicáveis).
-    const ajudaR = document.querySelector('.ronda-colunas-cab .ronda-ajuda');
-    expect(ajudaR.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(ajudaR);
-    expect(document.querySelector('.ronda-colunas-ajuda').textContent).toMatch(/quantas vezes o risco inicial/);
-  });
-
-  it('o tema muda só trocando o atributo data-tema; o seletor mostra só Grafite e Escuro (o claro é experimental, só por ?tema=claro)', async () => {
-    estado.populated = false;
-    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-    const { getByRole, getByTestId, queryByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    expect(getByTestId('ronda-raiz').getAttribute('data-tema')).toBe('grafite');
-    expect(queryByRole('button', { name: /Claro suave/ })).toBeNull();
-    fireEvent.click(getByRole('button', { name: 'Escuro' }));
-    expect(getByTestId('ronda-raiz').getAttribute('data-tema')).toBe('escuro');
-    fireEvent.click(getByRole('button', { name: 'Grafite' }));
-    expect(getByTestId('ronda-raiz').getAttribute('data-tema')).toBe('grafite');
-  });
-
-  it('vazio: mostra o estado vazio, "Já vi"/"Ignorar" não aparecem e nada diz 0 sem saber', async () => {
-    estado.populated = false;
-    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-    const { findByText, queryByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    expect(await findByText(/Nenhuma moeda monitorada/)).toBeTruthy();
-    expect(queryByRole('button', { name: 'Já vi' })).toBeNull();
-  });
-
-  it('com dados: "Já vi" e "Ignorar" existem nos sinais para conferir', async () => {
-    estado.populated = true;
-    const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-    const { findAllByRole } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-    expect((await findAllByRole('button', { name: 'Já vi' })).length).toBeGreaterThan(0);
-    expect((await findAllByRole('button', { name: 'Ignorar' })).length).toBeGreaterThan(0);
-  });
-
-  it('no celular: "Lembretes e sistema" começa recolhido (com resumo de uma linha) e abre com aria-expanded; a faixa vira a versão compacta', async () => {
-    estado.populated = true;
-    const antes = window.matchMedia;
-    // celular: "max-width" vale; "min-width" (computador) não
-    window.matchMedia = (q) => ({ matches: /max-width/.test(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+    const original = Storage.prototype.getItem;
+    Storage.prototype.getItem = () => { throw new Error('bloqueado'); };
     try {
-      const { default: DashboardNovo } = await import('./DashboardNovo.jsx');
-      const { getByRole, findByText } = renderPage(<DashboardNovo />, { route: '/dashboard-novo' });
-      await findByText(/Tudo em ordem|Atenção|operação aberta|Sem operação/);
-      const botao = getByRole('button', { name: /Lembretes e sistema/ });
-      expect(botao.getAttribute('aria-expanded')).toBe('false');
-      expect(document.querySelector('.ronda-lembretes-resumo').textContent).toMatch(/para conferir/);
-      fireEvent.click(botao);
-      expect(botao.getAttribute('aria-expanded')).toBe('true');
-      // faixa do celular: sem rolagem lateral e com a lista em texto
-      await waitFor(() => expect(document.querySelector('.vigilia-celular')).toBeTruthy());
-      expect(document.querySelector('.vigilia-rolagem')).toBeNull();
-      expect(document.querySelector('.vigilia-lista').textContent).toMatch(/Agenda dos EUA|Nenhum evento|CPI/);
-    } finally {
-      window.matchMedia = antes;
-    }
+      const { findByRole } = await abrirTela();
+      expect(await findByRole('heading', { level: 1, name: 'Início' })).toBeTruthy();
+      expect(raiz().getAttribute('data-lente')).toBe('simples');
+    } finally { Storage.prototype.getItem = original; }
+  });
+
+  it('a contagem nunca mostra "0" enquanto carrega: "Moedas (—)", "Para você conferir (—)" e o veredito não afirma nada', async () => {
+    estado.populated = true;
+    const { getByRole } = await abrirTela();
+    // Logo após montar, as consultas ainda não responderam.
+    expect(document.body.textContent).toMatch(/Conferindo a ronda/);
+    expect(getByRole('heading', { level: 2, name: /Moedas/ }).textContent).toMatch(/\(—\)/);
+    expect(getByRole('button', { name: /Para você conferir/ }).getAttribute('aria-label')).toBe('Para você conferir (—)');
+    expect(document.querySelector('.veredito-apoio').textContent).toBe('—');
+    expect(document.querySelector('[data-testid="ronda-carteira"]')).toBeNull();
+    expect(document.querySelector('.capitulo-resumo').textContent).toBe('—');
+  });
+
+  it('com dados: o botão "Para você conferir (N)" abre a gaveta com "Marcar como visto" e "Ignorar"; o aviso com lembrete ganha o anel vazio', async () => {
+    estado.populated = true;
+    const { findByRole } = await abrirTela();
+    const botao = await findByRole('button', { name: /^Para você conferir \(\d+\)$/ });
+    fireEvent.click(botao);
+    const gaveta = await findByRole('dialog');
+    expect(within(gaveta).getAllByRole('button', { name: 'Marcar como visto' }).length).toBeGreaterThan(0);
+    expect(within(gaveta).getAllByRole('button', { name: 'Ignorar' }).length).toBeGreaterThan(0);
+    expect(within(gaveta).getByText(/não muda nenhuma operação/)).toBeTruthy();
+  });
+
+  it('a tira abre (aria-expanded) com UM botão de detalhe, "Tudo sobre X", que abre a gaveta do terceiro nível', async () => {
+    estado.populated = true;
+    const { findByRole, getAllByRole } = await abrirTela();
+    await waitFor(() => expect(document.querySelector('.tira[data-op="sim"]')).toBeTruthy());
+    const tira = document.querySelector('.tira[data-op="sim"]');
+    const botao = botaoDaTira(tira);
+    expect(botao.getAttribute('aria-expanded')).toBe('false');
+    expect(within(tira).queryByRole('button', { name: /Tudo sobre/ })).toBeNull();
+    fireEvent.click(botao);
+    expect(botao.getAttribute('aria-expanded')).toBe('true');
+    const tudo = within(tira).getAllByRole('button', { name: /^Tudo sobre / });
+    expect(tudo).toHaveLength(1);
+    fireEvent.click(tudo[0]);
+    const gaveta = await findByRole('dialog');
+    expect(within(gaveta).getByRole('heading', { name: /^Tudo sobre / })).toBeTruthy();
+    expect(gaveta.textContent).toMatch(/Em palavras simples/);
+    expect(gaveta.textContent).toMatch(/Os números/);
+    expect(gaveta.textContent).toMatch(/Leitura do mercado/);
+    expect(getAllByRole('button', { name: /Painel técnico/ }).length).toBe(1);
+    // Simples: o R não aparece na gaveta; no Completo aparece, com a explicação
+    expect(gaveta.textContent).not.toMatch(/Resultado em R/);
+  });
+
+  it('no Completo a gaveta "Tudo sobre" mostra o R com a explicação', async () => {
+    estado.populated = true;
+    window.localStorage.setItem('sentinel-ronda-lente', 'completo');
+    const { findByRole } = await abrirTela();
+    await waitFor(() => expect(document.querySelector('.tira[data-op="sim"]')).toBeTruthy());
+    const tira = document.querySelector('.tira[data-op="sim"]');
+    fireEvent.click(botaoDaTira(tira));
+    fireEvent.click(within(tira).getByRole('button', { name: /^Tudo sobre / }));
+    const gaveta = await findByRole('dialog');
+    expect(gaveta.textContent).toMatch(/Resultado em R/);
+    expect(gaveta.textContent).toMatch(/quantas vezes o risco inicial/);
+  });
+
+  it('exceção: a moeda com dado atrasado vira "Atenção" na tira (forma + palavra) e o veredito concorda; "Nada a fazer" não se repete nas tiras', async () => {
+    estado.populated = true;
+    const { findByText } = await abrirTela();
+    // No exemplo a moeda nunca foi lida (sem last_scan_at): isso exige olhar.
+    expect(await findByText(/^Atenção: os dados de \d+ moedas? estão? atrasados/)).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.tira[data-atencao="sim"] .tira-selo')).toBeTruthy());
+    const selo = document.querySelector('.tira-selo');
+    expect(selo.textContent).toMatch(/^Atenção: /);
+    expect(selo.querySelector('svg')).toBeTruthy();
+    expect(document.querySelector('.instrumento').textContent).not.toMatch(/Nada a fazer/);
+  });
+
+  it('vazio: mostra o estado vazio, não existem "Marcar como visto" na tela e nada diz 0 sem saber; "Comparar" continua no menu "Opções"', async () => {
+    estado.populated = false;
+    const { findByText, queryByRole, getByRole } = await abrirTela();
+    expect(await findByText(/Nenhuma moeda monitorada/)).toBeTruthy();
+    expect(queryByRole('button', { name: 'Marcar como visto' })).toBeNull();
+    expect(queryByRole('button', { name: /Escanear agora/ })).toBeNull();
+    fireEvent.click(getByRole('button', { name: /Opções da tela/ }));
+    expect(getByRole('button', { name: /Comparar moedas/ })).toBeTruthy();
+  });
+
+  it('a tira FECHADA de operação aberta já mostra resultado, proteção, 1ª meta e há quanto tempo (sem clicar)', async () => {
+    estado.populated = true;
+    await abrirTela();
+    await waitFor(() => expect(document.querySelector('.tira[data-op="sim"]')).toBeTruthy());
+    const tira = document.querySelector('.tira[data-op="sim"]');
+    expect(tira.getAttribute('data-aberta')).toBe('nao');
+    for (const classe of ['.num-res', '.num-stop', '.num-tp1', '.num-tempo']) expect(tira.querySelector(classe), classe).toBeTruthy();
+    expect(tira.querySelector('.num-tp1').textContent).toMatch(/saiu/);
+    expect(tira.querySelector('.num-stop .num-valor').textContent).toMatch(/^US\$ /);
+    expect(tira.querySelector('.fio')).toBeTruthy();
+  });
+
+  it('o menu "Opções": o tema muda só trocando o atributo data-tema (Grafite e Escuro; o claro é experimental, só por ?tema=claro)', async () => {
+    estado.populated = false;
+    const { getByRole, queryByRole } = await abrirTela();
+    expect(raiz().getAttribute('data-tema')).toBe('grafite');
+    const gatilho = getByRole('button', { name: /Opções da tela/ });
+    expect(gatilho.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(gatilho);
+    expect(gatilho.getAttribute('aria-expanded')).toBe('true');
+    expect(queryByRole('button', { name: /Claro suave/ })).toBeNull();
+    expect(getByRole('button', { name: 'Grafite' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(getByRole('button', { name: 'Escuro' }));
+    expect(raiz().getAttribute('data-tema')).toBe('escuro');
+    expect(window.localStorage.getItem('sentinel-ronda-tema')).toBe('escuro');
+    // Esc fecha e devolve o foco ao botão
+    fireEvent.keyDown(getByRole('button', { name: 'Escuro' }), { key: 'Escape' });
+    expect(gatilho.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(gatilho);
+  });
+
+  it('os capítulos abrem com aria-expanded e montam o conteúdo só na primeira abertura', async () => {
+    estado.populated = true;
+    await abrirTela();
+    await veredictoPronto();
+    const capitulo = document.querySelectorAll('.capitulo')[1];
+    const botao = capitulo.querySelector('.capitulo-botao');
+    expect(capitulo.querySelector('.parte')).toBeNull();
+    fireEvent.click(botao);
+    expect(botao.getAttribute('aria-expanded')).toBe('true');
+    expect(capitulo.querySelector('.parte')).toBeTruthy();
+    fireEvent.click(botao);
+    expect(botao.getAttribute('aria-expanded')).toBe('false');
+    expect(capitulo.querySelector('.parte')).toBeTruthy(); // continua montado, só escondido
+  });
+
+  it('o rodapé tem "Reportar problema", que abre o painel de depuração por um evento (o botão flutuante some nesta tela)', async () => {
+    estado.populated = true;
+    const { getByRole } = await abrirTela();
+    const ouviu = vi.fn();
+    window.addEventListener('app-open-debug-log', ouviu);
+    fireEvent.click(getByRole('button', { name: 'Reportar problema' }));
+    window.removeEventListener('app-open-debug-log', ouviu);
+    expect(ouviu).toHaveBeenCalledTimes(1);
+  });
+
+  it('o "Atualizado às hh:mm:ss" é texto fixo no cabeçalho da tela (não flutua)', async () => {
+    estado.populated = true;
+    await abrirTela();
+    const t = document.querySelector('[data-testid="ronda-atualizado"]');
+    expect(t.closest('header')).toBeTruthy();
+    expect(t.textContent).toMatch(/^(Aguardando dados|Atualizado )/);
+  });
+});
+
+describe('Ronda — "desde a sua última visita"', () => {
+  it('voltando depois de 3 h: mostra UMA frase do que mudou e "Marcar como visto" a tira e grava a visita de agora', async () => {
+    estado.populated = true;
+    window.localStorage.setItem('sentinel-ronda-ultima-visita', String(Date.now() - 3 * 3600 * 1000));
+    const { findByTestId, getByRole } = await abrirTela();
+    const frase = await findByTestId('ronda-ausencia', {}, { timeout: 3000 });
+    expect(frase.textContent).toMatch(/^Desde a sua última visita \(há 3 h\): /);
+    expect(document.querySelector('.instrumento').getAttribute('data-ausencia')).toBe('sim');
+    fireEvent.click(getByRole('button', { name: 'Marcar como visto' }));
+    expect(document.querySelector('[data-testid="ronda-ausencia"]')).toBeNull();
+    expect(document.querySelector('.instrumento').getAttribute('data-ausencia')).toBe('nao');
+    expect(Date.now() - Number(window.localStorage.getItem('sentinel-ronda-ultima-visita'))).toBeLessThan(5000);
+  });
+
+  it('primeira visita (sem registro): não diz nada e começa a contar; menos de 30 min: também nada', async () => {
+    estado.populated = true;
+    await abrirTela();
+    await waitFor(() => expect(tiras().length).toBeGreaterThan(0));
+    expect(document.querySelector('[data-testid="ronda-ausencia"]')).toBeNull();
+    expect(window.localStorage.getItem('sentinel-ronda-ultima-visita')).not.toBeNull();
+  });
+
+  it('com o resumo esperando leitura, recarregar não avança o registro (senão o resumo sumiria sem ninguém ler)', async () => {
+    estado.populated = true;
+    const antes = Date.now() - 3 * 3600 * 1000;
+    window.localStorage.setItem('sentinel-ronda-ultima-visita', String(antes));
+    const { findByTestId } = await abrirTela();
+    await findByTestId('ronda-ausencia', {}, { timeout: 3000 });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(Number(window.localStorage.getItem('sentinel-ronda-ultima-visita'))).toBe(antes);
   });
 });
