@@ -823,9 +823,9 @@ export function tresFrasesDaOperacao(op, preco, lente = 'completo') {
 
   let perda;
   const verbo = compra ? 'cair' : 'subir';
-  if (postura === 'locked') perda = `${Stop} (${stop}) já protege o lucro: se o preço voltar até ${simples ? 'ela' : 'ele'}, a operação ainda fecha com ${saida ? fmtPctComSinal(saida.pct) : 'lucro'}.`;
+  if (postura === 'locked') perda = `${Stop} (${stop}) já protege o lucro: se o preço voltar até ${simples ? 'ela' : 'ele'}, a operação ainda fecha com ${saida ? `${fmtPctComSinal(saida.pct)} sobre a entrada` : 'lucro'}.`;
   else if (postura === 'breakeven') perda = `${Stop} (${stop}) está na entrada: se o preço voltar até ${simples ? 'ela' : 'ele'}, a operação fecha sem perda.`;
-  else perda = `Se o preço ${verbo} até ${stopNome} (${stop}), a perda fica em ${saida && saida.kind === 'loss' ? fmtPct(saida.pct) : 'o risco planejado'}.`;
+  else perda = `Se o preço ${verbo} até ${stopNome} (${stop}), a perda fica em ${saida && saida.kind === 'loss' ? `${fmtPct(saida.pct)} da entrada` : 'o risco planejado'}.`;
 
   let lucro;
   if (op.tp1_hit === true) {

@@ -39,7 +39,7 @@ export function LenteSwitch({ lente, onDefinir }) {
 export function BotaoConferir({ contagem, onAbrir }) {
   const n = contagem === null ? '—' : contagem;
   return (
-    <button type="button" className="botao botao-conferir" aria-haspopup="dialog" aria-label={`Sinais para conferir (${n})`} onClick={onAbrir}>
+    <button type="button" className="botao botao-conferir" aria-haspopup="dialog" aria-label={`Sinais para conferir (${n})`} title="Só lembrete: nada é obrigatório. O veredito da tela não depende deles." onClick={onAbrir}>
       <ClipboardCheck size={17} aria-hidden="true" />
       <span className="rot-longo" aria-hidden="true">Sinais para conferir</span>
       <span className="rot-curto" aria-hidden="true">Conferir</span>

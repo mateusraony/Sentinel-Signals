@@ -318,7 +318,7 @@ export default function DashboardNovo() {
         onFechar={() => setLembretesAbertos(false)}
         container={raiz}
         titulo={`Sinais para conferir (${contagemConferir === null ? '—' : contagemConferir})`}
-        descricao="São sinais que o sistema achou e que ainda não viraram operação. Só lembrete; nada é obrigatório. Marcar como visto ou ignorar não muda nenhuma operação."
+        descricao="São sinais que o sistema achou e que ainda não viraram operação. Só lembrete; nada é obrigatório, e o veredito da tela não depende deles. Marcar como visto ou ignorar não muda nenhuma operação."
       >
         <ConteudoLembretes
           tarefas={tarefas}

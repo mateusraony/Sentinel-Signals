@@ -57,10 +57,37 @@ describe('lente Completo: linha técnica', () => {
     const { container } = desenha('completo', [linhaOp]);
     const tira = container.querySelector('.tira[data-simbolo="ETH"]');
     expect(tira.querySelectorAll('.tira-tecnico-lista').length).toBe(2);
-    expect(tira.querySelector('.tira-tecnico-a').textContent).toBe('PreçoUS$ 103,00Até o stop7,8%Em R+0,60 RTP2US$ 115,00');
+    expect(tira.querySelector('.tira-tecnico-a').textContent).toBe('EntradaUS$ 100,00PreçoUS$ 103,00Até o stop7,8% do preçoEm R+0,60 RTP2US$ 115,00');
     const b = tira.querySelector('.tira-tecnico-b').textContent;
     for (const parte of ['Nota80/100', 'TP2US$ 115,00', 'Melhor ponto', 'Pior ponto', '24 h+2,17%', 'Tendência1H alta · 4H baixa', 'Funding+0,0100%']) expect(b).toContain(parte);
     for (const dt of tira.querySelectorAll('dt')) expect(dt.getAttribute('title'), dt.textContent).toBeTruthy();
+  });
+
+  it('Completo: depois do parcial da 1ª meta, o resultado diz que é o do restante e a coluna da 1ª meta mostra quanto já foi realizado (só com o dado real)', () => {
+    const feita = { ...linhaOp, op: { ...op, tp1_hit: true, partial_percent: 50, current_stop: 101 } };
+    const { container } = desenha('completo', [feita]);
+    const tira = container.querySelector('.tira[data-simbolo="ETH"]');
+    expect(tira.querySelector('.num-res .num-sub').textContent).toMatch(/no restante$/);
+    expect(tira.querySelector('.num-tp1 .num-sub').textContent).toBe('TP1 feita · 50% realizado');
+    // sem partial_percent no dado, não inventa o percentual
+    const sem = { ...linhaOp, op: { ...op, tp1_hit: true, current_stop: 101 } };
+    const { container: c2 } = desenha('completo', [sem]);
+    expect(c2.querySelector('.num-tp1 .num-sub').textContent).toBe('TP1 feita');
+  });
+
+  it('o ● do preço sobe para uma linha de cima quando cobriria uma meta (e o tracinho da entrada desce quando a proteção está na entrada)', () => {
+    // preço colado na 1ª meta (107,5)
+    const colado = { ...linhaOp, preco: 107.4 };
+    const { container } = desenha('simples', [colado]);
+    expect(container.querySelector('.fio-agora').getAttribute('data-alto')).toBe('sim');
+    cleanup();
+    const longe = { ...linhaOp, preco: 102 };
+    const { container: c2 } = desenha('simples', [longe]);
+    expect(c2.querySelector('.fio-agora').getAttribute('data-alto')).toBe('nao');
+    cleanup();
+    const naEntrada = { ...linhaOp, op: { ...op, current_stop: 100 }, preco: 103 };
+    const { container: c3 } = desenha('simples', [naEntrada]);
+    expect(c3.querySelector('.fio-zero').getAttribute('data-baixo')).toBe('sim');
   });
 
   it('o melhor ponto nunca é menor que o resultado de agora (mfe_r gravado no scan: 0,45; resultado vivo: 0,60)', () => {

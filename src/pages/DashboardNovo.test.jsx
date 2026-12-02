@@ -341,7 +341,9 @@ describe('Ronda v3.1 — o que os revisores pediram', () => {
     expect(curta.textContent).toMatch(/aviso de compra/);
     expect(curta.textContent).toMatch(/aviso de venda/);
     await waitFor(() => expect(curta.textContent).toMatch(/1ª meta.*2ª meta.*proteção.*entrada.*preço agora/));
-    expect(curta.querySelectorAll('svg').length).toBeGreaterThanOrEqual(7);
+    expect(curta.querySelectorAll('svg').length).toBeGreaterThanOrEqual(8);
+    expect(curta.textContent).toMatch(/aviso importante, ainda não visto/); // o triângulo com anel: aviso de prioridade alta que ainda espera o visto
+    expect(curta.querySelector('svg .marca-anel, svg circle')).toBeTruthy();
     // vem antes das tiras
     expect(curta.compareDocumentPosition(document.querySelector('.tiras')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const longa = document.querySelector('.legenda');
@@ -373,9 +375,11 @@ describe('Ronda v3.1 — o que os revisores pediram', () => {
 
   it('a gaveta dos lembretes explica o que são os sinais, em uma frase', async () => {
     const { findByRole } = await abrirTela();
-    fireEvent.click(await findByRole('button', { name: /^Sinais para conferir \(\d+\)$/ }));
+    const gatilho = await findByRole('button', { name: /^Sinais para conferir \(\d+\)$/ });
+    expect(gatilho.getAttribute('title')).toMatch(/Só lembrete: nada é obrigatório/);
+    fireEvent.click(gatilho);
     const gaveta = await findByRole('dialog');
-    expect(gaveta.textContent).toMatch(/São sinais que o sistema achou e que ainda não viraram operação\. Só lembrete; nada é obrigatório\./);
+    expect(gaveta.textContent).toMatch(/São sinais que o sistema achou e que ainda não viraram operação\. Só lembrete; nada é obrigatório, e o veredito da tela não depende deles\./);
   });
 
   it('linguagem do Simples: "Apostando na alta/queda" (o Completo mantém "Compra/Venda"); "Operações simuladas…" visível sob o veredito', async () => {

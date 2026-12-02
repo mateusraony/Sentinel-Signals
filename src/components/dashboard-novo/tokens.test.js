@@ -143,11 +143,28 @@ describe('contraste dos tokens da Ronda (WCAG)', () => {
     });
   }
 
-  it('há uma família de fonte só (Atkinson Hyperlegible Next), sem serifa e sem a IBM Plex Serif', () => {
+  it('o seletor Simples/Completo e os chips ativos NÃO usam branco sólido: preenchimento sutil (superfície alta) + texto Giz + contorno (e o contraste disso é medido acima)', () => {
+    const css2 = readFileSync(join(dir, 'ronda.css'), 'utf8');
+    for (const seletor of ['.lente-opcao[aria-pressed=\'true\']', '.chip[aria-pressed=\'true\']']) {
+      const i = css2.indexOf(seletor); expect(i, seletor).toBeGreaterThan(-1);
+      const regra = css2.slice(css2.indexOf('{', i), css2.indexOf('}', i));
+      expect(regra, seletor).toMatch(/background:\s*var\(--r-superficie-alta\)/);
+      expect(regra, seletor).toMatch(/color:\s*var\(--r-texto\)/);
+      expect(regra, seletor).not.toMatch(/background:\s*var\(--r-texto\)/);
+    }
+  });
+
+  it('há uma família de texto só (Atkinson Hyperlegible Next), sem serifa; só os dígitos vêm de um arquivo pequeno (zero sem barra) por unicode-range', () => {
     const bruto = readFileSync(join(dir, 'tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(bruto).toMatch(/--r-fonte:\s*'Atkinson Hyperlegible Next Variable'/);
+    expect(bruto).toMatch(/--r-fonte:\s*'Ronda Digitos',\s*'Atkinson Hyperlegible Next Variable'/);
     expect(bruto).not.toMatch(/serif'|Plex Serif|Georgia/);
     expect((bruto.match(/--r-fonte[\w-]*:/g) ?? []).length).toBe(1);
+    const face = bruto.match(/@font-face\s*\{[^}]*'Ronda Digitos'[^}]*\}/)?.[0] ?? '';
+    expect(face).toMatch(/unicode-range:\s*U\+0030-0039\s*;/);
+    expect(face).toMatch(/fonts\/ronda-digitos-wght\.woff2/);
+    const arq = readFileSync(join(dir, 'fonts', 'ronda-digitos-wght.woff2'));
+    expect(arq.length).toBeLessThan(10 * 1024); // fonte leve: custo no pacote < 10 KB
+    expect(readFileSync(join(dir, 'fonts', 'LICENSE-Inter-OFL.txt'), 'utf8')).toMatch(/SIL Open Font License/);
   });
 
   it('o tema claro está marcado como experimental no tokens.css e o seletor só mostra grafite e escuro', () => {

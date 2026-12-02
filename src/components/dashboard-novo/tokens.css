@@ -24,11 +24,22 @@
  *  - bordas de painel (--r-borda) >= 3:1 sobre o fundo E sobre a superfície: o painel nunca "some" no fundo, em nenhum tema.
  */
 
-/* Fonte: UMA família só, a Atkinson Hyperlegible Next (self-hosted por @fontsource-variable/atkinson-hyperlegible-next, licença OFL-1.1),
-   desenhada para distinguir caracteres parecidos (0/O, 1/l/I). Ela tem a característica `tnum`: os números alinham em coluna
-   (font-variant-numeric: tabular-nums). Sem serifa. */
+/* Fonte: UMA família de texto, a Atkinson Hyperlegible Next (self-hosted por @fontsource-variable/atkinson-hyperlegible-next, licença OFL-1.1),
+   desenhada para distinguir caracteres parecidos. Ela tem a característica `tnum`: os números alinham em coluna
+   (font-variant-numeric: tabular-nums). Sem serifa.
+   SÓ OS DÍGITOS 0 a 9 vêm de outro arquivo (3,9 KB): o zero da Atkinson é riscado (parece "Ø") e ela não tem característica OpenType para tirar o risco
+   (só existem as glifas `zero` e `zero.tf`, as duas riscadas). O arquivo é o Inter (licença OFL-1.1, ver fonts/LICENSE-Inter-OFL.txt) reduzido aos dígitos,
+   com eixo de peso variável e `tnum`; entra por `unicode-range`, então nenhuma letra, pontuação ou sinal muda de fonte. */
+@font-face {
+  font-family: 'Ronda Digitos';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/ronda-digitos-wght.woff2') format('woff2-variations');
+  unicode-range: U+0030-0039;
+}
 .ronda {
-  --r-fonte: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --r-fonte: 'Ronda Digitos', 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Escala de texto (rem; 1rem = 16 px). Nada de texto abaixo de 13 px. */
   --r-t-veredito: clamp(1.75rem, 1.15rem + 2.1vw, 2.75rem); /* a linha-veredito, a maior coisa da tela */

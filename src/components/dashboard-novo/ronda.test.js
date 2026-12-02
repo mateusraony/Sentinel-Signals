@@ -427,7 +427,7 @@ describe('colunasDaOperacao e as 3 frases da linha aberta', () => {
     const f = tresFrasesDaOperacao(opBuy(), 103);
     expect(f.map((x) => x.chave)).toEqual(['resultado', 'perda', 'lucro']);
     expect(f[0].texto).toBe('Está ganhando 3,00% desde a entrada (US$ 100,00 → US$ 103,00).');
-    expect(f[1].texto).toBe('Se o preço cair até o stop (US$ 95,00), a perda fica em 5,00%.');
+    expect(f[1].texto).toBe('Se o preço cair até o stop (US$ 95,00), a perda fica em 5,00% da entrada.');
     expect(f[2].texto).toBe('O TP1 está em US$ 107,50 (realiza parte do lucro) e o TP2 em US$ 115,00.');
     expect(f.every((x) => !/\bR\b/.test(x.texto))).toBe(true);
   });
@@ -441,7 +441,7 @@ describe('colunasDaOperacao e as 3 frases da linha aberta', () => {
   });
   it('lente SIMPLES: as mesmas frases falam "proteção", "1ª meta" e "2ª meta" (sem "stop", "TP1" nem "TP2")', () => {
     const f = tresFrasesDaOperacao(opBuy(), 103, 'simples');
-    expect(f[1].texto).toBe('Se o preço cair até a proteção (US$ 95,00), a perda fica em 5,00%.');
+    expect(f[1].texto).toBe('Se o preço cair até a proteção (US$ 95,00), a perda fica em 5,00% da entrada.');
     expect(f[2].texto).toBe('A 1ª meta está em US$ 107,50 (realiza parte do lucro) e a 2ª meta em US$ 115,00.');
     const trava = tresFrasesDaOperacao(opBuy({ current_stop: 100 }), 102, 'simples')[1].texto;
     expect(trava).toBe('A proteção (US$ 100,00) está na entrada: se o preço voltar até ela, a operação fecha sem perda.');

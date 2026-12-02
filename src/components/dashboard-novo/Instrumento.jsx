@@ -119,8 +119,12 @@ function PassadoDaTira({ marcas, agoraMs, larguraPx, pendentes }) {
 }
 
 /** O FIO: o que falta, na régua comum de R. Só desenha o nível que existe; sem cotação, não desenha o preço. */
-export function Fio({ op, preco, escala, lente }) {
+export function Fio({ op, preco, escala, lente, larguraPx = 560 }) {
   const f = fioDaOperacao(op, preco, escala);
+  // Marcas a menos de 15 px uma da outra se escondem: o ● do preço sobe para uma linha de cima (o ◇/◆ fica inteiro) e, com a proteção na entrada, o tracinho da entrada desce.
+  const px = (a, b) => (a === null || b === null ? Infinity : (Math.abs(a - b) * 0.42 / 100) * larguraPx);
+  const precoAlto = f.atualPct !== null && [f.stopPct, f.entradaPct, f.tp1Pct, f.tp2Pct].some((m) => px(f.atualPct, m) < 15);
+  const zeroBaixo = px(f.stopPct, f.entradaPct) < 10;
   const ex = (pct) => cssVars({ '--p': pct });
   const segDe = Math.min(f.entradaPct, f.atualPct ?? f.entradaPct);
   const segAte = Math.max(f.entradaPct, f.atualPct ?? f.entradaPct);
@@ -131,11 +135,11 @@ export function Fio({ op, preco, escala, lente }) {
       {f.atualPct !== null && (
         <span className="fio-trecho" data-tom={f.ganhando ? 'ganho' : f.perdendo ? 'perda' : 'neutro'} style={cssVars({ '--p': segDe, '--q': segAte - segDe })} />
       )}
-      <span className="fio-zero" style={ex(f.entradaPct)} title="Entrada (zero)" />
+      <span className="fio-zero" data-baixo={zeroBaixo ? 'sim' : 'nao'} style={ex(f.entradaPct)} title={`Entrada: ${fmtPreco(op.entry_price)}`} />
       {f.stopPct !== null && <span className="fio-marca fio-stop" style={ex(f.stopPct)} title={`${v.stop}: ${fmtPreco(op.current_stop)}`}><Prumo /></span>}
       {f.tp1Pct !== null && <span className="fio-marca fio-tp1" data-feito={f.tp1Feito ? 'sim' : 'nao'} style={ex(f.tp1Pct)} title={`${v.tp1}: ${fmtPreco(op.tp1)}${f.tp1Feito ? ' (já saiu)' : ''}`}><Losango feito={f.tp1Feito} /></span>}
       {f.tp2Pct !== null && <span className="fio-marca fio-tp2" data-feito={f.tp2Feito ? 'sim' : 'nao'} style={ex(f.tp2Pct)} title={`${v.tp2}: ${fmtPreco(op.tp2)}${f.tp2Feito ? ' (já saiu)' : ''}`}><Losango cheio /></span>}
-      {f.atualPct !== null && <span className="fio-marca fio-agora" data-tom={f.ganhando ? 'ganho' : f.perdendo ? 'perda' : 'neutro'} style={ex(f.atualPct)} title={`Preço agora: ${fmtPreco(preco)}`}><Bola /></span>}
+      {f.atualPct !== null && <span className="fio-marca fio-agora" data-alto={precoAlto ? 'sim' : 'nao'} data-tom={f.ganhando ? 'ganho' : f.perdendo ? 'perda' : 'neutro'} style={ex(f.atualPct)} title={`Preço agora: ${fmtPreco(preco)}`}><Bola tamanho={precoAlto ? 13 : 16} /></span>}
     </span>
   );
 }
@@ -154,8 +158,9 @@ function NumerosDaTira({ linha, agoraMs, lente }) {
           {c.tom === 'perda' && <ArrowDownRight size={17} aria-hidden="true" />}
           {c.pct === null ? '—' : fmtPctComSinal(c.pct)}
         </span>
-        <span className="num-sub">
+        <span className="num-sub" title={c.alvo1.saiu ? 'A 1ª meta já saiu e parte da posição foi realizada: este resultado é o do restante, ainda aberto.' : undefined}>
           {c.pct === null ? 'sem cotação ao vivo' : simples ? (c.tom === 'ganho' ? v.ganhando.toLowerCase() : c.tom === 'perda' ? v.perdendo.toLowerCase() : v.zero.toLowerCase()) : (c.r !== null ? fmtR(c.r, 2, true) : '—')}
+          {c.alvo1.saiu && c.pct !== null ? ' no restante' : ''}
         </span>
       </span>
       <span className="num num-stop">
@@ -164,7 +169,9 @@ function NumerosDaTira({ linha, agoraMs, lente }) {
       </span>
       <span className="num num-tp1">
         <span className="num-valor">{fmtPreco(c.alvo1.preco)}</span>
-        <span className="num-sub">{c.alvo1.saiu ? `${v.tp1} feita` : 'ainda não saiu'}</span>
+        <span className="num-sub" title={c.alvo1.saiu ? 'Parte da posição foi realizada quando a 1ª meta saiu; o resultado ao lado é o do restante.' : undefined}>
+          {c.alvo1.saiu ? `${v.tp1} feita${!simples && Number.isFinite(linha.op.partial_percent) ? ` · ${linha.op.partial_percent}% realizado` : ''}` : 'ainda não saiu'}
+        </span>
       </span>
       <span className="num num-tempo">
         <span className="num-valor">{c.aberta ?? '—'}</span>
@@ -198,6 +205,7 @@ function Tira({
       data-atencao={atencao ? 'sim' : 'nao'}
       data-desativada={linha.ativo.desativada ? 'sim' : 'nao'}
       data-mais={mais ? 'sim' : 'nao'}
+      data-espera={!op && linha.fase?.phase === 'waiting' ? 'sim' : 'nao'}
     >
       <h3 className="tira-titulo">
         <button type="button" id={idCab} className="tira-botao" aria-expanded={aberta} aria-controls={idCorpo} onClick={onAlternar}>
@@ -205,7 +213,7 @@ function Tira({
             <TokenIcon symbol={linha.ativo.symbol} size={24} />
             <span className="tira-nome">
               <span className="tira-simbolo">{linha.simbolo}</span>
-              <span className="tira-lado">{ladoDaMoeda(linha, lente)}</span>
+              <span className="tira-lado" title={op ? (op.side === 'SELL' ? 'Venda simulada: o painel aposta na queda do preço.' : 'Compra simulada: o painel aposta na alta do preço.') : undefined}>{ladoDaMoeda(linha, lente)}</span>
               {fala && (
                 <span className="tira-selo" data-selo="atencao">
                   <CircleAlert size={15} aria-hidden="true" />
@@ -216,7 +224,7 @@ function Tira({
           </span>
           <span className="tira-tempo">
             <PassadoDaTira marcas={{ ...marcas, barras: minhasBarras }} agoraMs={agoraMs} larguraPx={larguraPx} pendentes={pendentes} />
-            {op && <Fio op={op} preco={linha.preco} escala={escala} lente={lente} />}
+            {op && <Fio op={op} preco={linha.preco} escala={escala} lente={lente} larguraPx={larguraPx} />}
             {!op && <TextoSemOperacao linha={linha} agoraMs={agoraMs} />}
           </span>
           {op ? <NumerosDaTira linha={linha} agoraMs={agoraMs} lente={lente} /> : <span className="tira-nums tira-nums-vazio" />}
@@ -257,7 +265,8 @@ function FundingItem({ symbol }) {
 
 const DICAS = {
   'Preço': 'Preço de agora (cotação ao vivo).',
-  'Até o stop': 'Distância entre o preço de agora e o stop atual, em % do preço.',
+  'Entrada': 'Preço em que a operação virtual foi aberta.',
+  'Até o stop': 'Distância entre o preço de agora e o stop atual, em % do PREÇO ATUAL (a perda máxima, no texto, é em % da ENTRADA).',
   'Em R': 'R = quantas vezes o risco inicial da operação (conta bruta, sem taxas).',
   Nota: 'Quantas regras do app estão a favor do aviso, de 0 a 100. Não é a chance de ganhar.',
   TP2: 'Segunda meta de lucro.',
@@ -290,8 +299,9 @@ function TecnicoDaTira({ linha, lente, agoraMs, variacao, mais, onMais }) {
     const { melhor, pior } = melhorEPior(op, c.r);
     const ate = distanciaAteOStop(op, linha.preco);
     a = [
+      { k: 'Entrada', v: fmtPreco(op.entry_price) },
       linha.preco !== null && { k: 'Preço', v: fmtPreco(linha.preco) },
-      ate && { k: 'Até o stop', v: ate },
+      ate && { k: 'Até o stop', v: `${ate} do preço` },
       c.r !== null && { k: 'Em R', v: fmtR(c.r, 2, true), cls: 'item-largo' },
       { k: 'TP2', v: `${fmtPreco(c.alvo2.preco)}${c.alvo2.saiu ? ' (feita)' : ''}`, cls: 'item-largo' },
     ];
@@ -521,6 +531,7 @@ function LegendaCurta({ lente, temOperacao }) {
     <ul className="legenda-curta" aria-label="Legenda das marcas">
       <li><Triangulo lado="compra" /><span className="so-largo">aviso de </span>compra</li>
       <li><Triangulo lado="venda" /><span className="so-largo">aviso de </span>venda</li>
+      <li><Triangulo lado="compra" lembrete /><span className="so-largo">aviso importante, ainda </span>não visto</li>
       {temOperacao && (
         <>
           <li><Losango />{v.tp1}</li>
@@ -546,7 +557,7 @@ function LegendaLonga({ lente, temOperacao }) {
       </button>
       <ul id={id} hidden={!aberta} className="legenda" aria-label="Legenda completa das marcas">
         <li><Triangulo lado="compra" alta /><Triangulo lado="venda" alta />aviso de prioridade alta (cheio); os normais são vazados</li>
-        <li><Triangulo lado="compra" lembrete />com sinal para conferir (anel em volta)</li>
+        <li><Triangulo lado="compra" lembrete />aviso importante (prioridade alta) que ainda espera o seu "visto" em "Sinais para conferir"</li>
         {temOperacao && (
           <>
             <li><Losango feito />{v.tp1} feita (cheio, com visto)</li>
