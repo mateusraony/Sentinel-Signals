@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   LENTES, VOCAB, lenteValida, fmtUsd, veredito, resumoDasOperacoes,
   atencaoPorMoeda, lembretesPendentes, avisoTemLembrete, resumoDesdeUltimaVisita, podeGravarVisita, AUSENCIA_MINIMA_MS,
-  resultadoEmPalavras, notaDaProtecao, resumoDoCapituloAconteceu, textoSemOperacao, melhorEPior, nomeDoEvento, distanciaAteOStop, JANELA_SEM_AVISO_MS, proximoEvento, textoTelaAtualizada,
+  resultadoEmPalavras, notaDaProtecao, textoSemOperacao, melhorEPior, nomeDoEvento, distanciaAteOStop, JANELA_SEM_AVISO_MS, proximoEvento, textoTelaAtualizada, estadoDoEvento, resumoMaisAnalises,
 } from './leitura';
 import { opsSemLinha, cotacaoVigente, itensDeAtencao, montarFaixa } from './ronda';
 
@@ -250,21 +250,48 @@ describe('faixa: operações encerradas trazem o resultado (✓ ganho, ✕ perda
   });
 });
 
-describe('resumo do capítulo "O que aconteceu"', () => {
-  it('carregando: "—"; falha de carga: texto próprio; nunca "0" sem saber', () => {
-    expect(resumoDoCapituloAconteceu({ carregando: true })).toBe('—');
-    expect(resumoDoCapituloAconteceu({ indisponivel: true })).toBe('não foi possível carregar');
+describe('estadoDoEvento (a linha do próximo evento, só pelo relógio)', () => {
+  const faixa = (eventos, proximoFora = null) => ({ eventos, proximoFora });
+  const ev = (ms, extra = {}) => ({ id: 'e', kind: 'CPI', ms, passado: ms <= AGORA, aConfirmar: false, ...extra });
+  it('mais de 2 h: normal, com o próximo evento', () => {
+    const e = estadoDoEvento(faixa([ev(AGORA + 5 * H)]), AGORA);
+    expect(e.modo).toBe('normal');
+    expect(e.evento).toMatchObject({ kind: 'CPI', ms: AGORA + 5 * H });
   });
-  it('encerradas, avisos e a taxa de acerto', () => {
+  it('2 h ou menos antes do horário: iminente', () => {
+    expect(estadoDoEvento(faixa([ev(AGORA + 2 * H)]), AGORA).modo).toBe('iminente');
+    expect(estadoDoEvento(faixa([ev(AGORA + 90 * 60000)]), AGORA).modo).toBe('iminente');
+    expect(estadoDoEvento(faixa([ev(AGORA + 2 * H + 60000)]), AGORA).modo).toBe('normal');
+  });
+  it('durante a janela do evento (30 min depois do horário): durante; depois dela volta ao próximo', () => {
+    const e = estadoDoEvento(faixa([ev(AGORA - 10 * 60000)], { kind: 'NFP', ms: AGORA + 30 * H }), AGORA);
+    expect(e.modo).toBe('durante');
+    expect(e.evento.nome).toBe('Inflação dos EUA (CPI)');
+    expect(estadoDoEvento(faixa([ev(AGORA - 31 * 60000)], { kind: 'NFP', ms: AGORA + 30 * H }), AGORA).modo).toBe('normal');
+  });
+  it('data a confirmar nunca sobe de destaque; sem agenda fica normal e sem evento', () => {
+    expect(estadoDoEvento(faixa([ev(AGORA + 1 * H, { aConfirmar: true })]), AGORA).modo).toBe('normal');
+    expect(estadoDoEvento(faixa([]), AGORA)).toEqual({ modo: 'normal', evento: null });
+  });
+});
+
+describe('resumo do capítulo "Mais análises"', () => {
+  const evento = { kind: 'CPI', nome: 'Inflação dos EUA (CPI)', ms: AGORA + 44 * H, aConfirmar: false };
+  it('carregando: "—"; falha de carga: texto próprio; nunca "0" sem saber', () => {
+    expect(resumoMaisAnalises({ carregando: true })).toBe('—');
+    expect(resumoMaisAnalises({ indisponivel: true })).toBe('não foi possível carregar');
+  });
+  it('encerradas, taxa de acerto e o próximo evento', () => {
     const ops = [
       opBuy({ id: '1', status: 'TP2_HIT', exit_price: 115, closed_at: new Date(AGORA).toISOString() }),
       opBuy({ id: '2', status: 'TP2_HIT', exit_price: 115, closed_at: new Date(AGORA).toISOString() }),
       opBuy({ id: '3', status: 'STOP_HIT', exit_price: 95, closed_at: new Date(AGORA).toISOString() }),
       opBuy({ id: '4' }),
     ];
-    const sinais = [{ source: 'range_filter' }, { source: 'range_filter' }, { source: 'ema' }];
-    expect(resumoDoCapituloAconteceu({ operacoes: ops, sinais })).toBe('3 encerradas, 2 avisos, acerto 67%');
-    expect(resumoDoCapituloAconteceu({ operacoes: [], sinais: [] })).toBe('0 encerradas, 0 avisos, sem acerto medido ainda');
+    expect(resumoMaisAnalises({ operacoes: ops, evento, agoraMs: AGORA })).toBe('3 encerradas, acerto 67%; próximo evento: CPI em 1d 20h');
+    expect(resumoMaisAnalises({ operacoes: [], evento: null, agoraMs: AGORA })).toBe('0 encerradas, sem acerto medido ainda; próximo evento: nenhum à vista');
+    expect(resumoMaisAnalises({ operacoes: [], agendaDisponivel: false, agoraMs: AGORA })).toMatch(/agenda indisponível/);
+    expect(resumoMaisAnalises({ operacoes: [], agendaCarregando: true, agoraMs: AGORA })).toMatch(/próximo evento: —$/);
   });
 });
 

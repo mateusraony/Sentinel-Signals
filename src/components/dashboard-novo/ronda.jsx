@@ -821,24 +821,6 @@ export function tempoAberta(op, agoraMs) {
 
 /* ───────────────────────────── resumos de uma linha das barras recolhidas ───────────────────────────── */
 
-export function resumoDosAvisos(sinais, agoraMs, indisponivel = false) {
-  if (indisponivel) return 'Não foi possível carregar o histórico de avisos agora.';
-  const rf = sinais.filter((s) => s.source === 'range_filter');
-  if (rf.length === 0) return 'Nenhum aviso ainda. Rode um scan para começar.';
-  const ultimo = rf[0];
-  return `${rf.length} ${plural(rf.length, 'aviso', 'avisos')} no histórico; o último foi ${curto(ultimo.symbol)} (${ladoPalavra(ultimo.signal_type)}) ${haQuanto(msDe(ultimo.created_date), agoraMs)}.`;
-}
-
-export function resumoDaAgenda(eventos, agoraMs) {
-  if (!Array.isArray(eventos)) return 'Agenda indisponível agora. Isso não afeta sinais nem operações.';
-  const prox = eventos.filter((e) => ehNumero(e?.startMs) && e.startMs >= agoraMs && EVENT_META[e.kind]).sort((a, b) => a.startMs - b.startMs)[0];
-  const ult = eventos.filter((e) => ehNumero(e?.startMs) && e.startMs < agoraMs && EVENT_META[e.kind]).sort((a, b) => b.startMs - a.startMs)[0];
-  const partes = [];
-  if (prox) partes.push(`Próximo: ${EVENT_META[prox.kind].short} ${formatCountdown(prox.startMs - agoraMs)}.`);
-  if (ult) partes.push(`Última divulgação: ${EVENT_META[ult.kind].short} ${haQuanto(ult.startMs, agoraMs)}.`);
-  return partes.length ? partes.join(' ') : 'Nenhum evento na agenda.';
-}
-
 export function resumoDoDesempenho(operacoes, classificar) {
   const fechadas = operacoes.filter((o) => !STATUS_ATIVOS.includes(o.status));
   if (fechadas.length === 0) return 'Nenhuma operação encerrada ainda.';

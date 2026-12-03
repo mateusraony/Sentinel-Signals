@@ -1,7 +1,7 @@
 import React, { useId, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Link } from 'react-router-dom';
-import { X, TriangleAlert, CircleCheck } from 'lucide-react';
+import { X, TriangleAlert, CircleCheck, ChevronRight } from 'lucide-react';
 import AssetCard from '@/components/dashboard/AssetCard';
 import { fmtR, fmtPreco, fmtPctComSinal, colunasDaOperacao, dataHoraBrt, tresFrasesDaOperacao, TEXTO_DO_R } from './ronda';
 import { VOCAB, LENTES, notaDaProtecao } from './leitura';
@@ -174,7 +174,7 @@ export function ConteudoLembretes({ tarefas, pendentes, carregando, erro, onTent
       </ul>
       {tarefas.length > 0 && !erro && <p className="nota">{conferidos} de {tarefas.length} já conferidos.</p>}
       {pendentes.length > 0 && <p className="nota">Nota de 0 a 100: quantas regras do app estão a favor do aviso. Não é a chance de ganhar.</p>}
-      {pendentes.length > 0 && <Link to="/verification" className="link">Abrir a lista completa</Link>}
+      <p className="secao-links"><Link to="/verification" className="link-seta">Abrir Verificação<ChevronRight size={16} aria-hidden="true" /></Link></p>
     </div>
   );
 }

@@ -79,7 +79,7 @@
   --r-info: #a2caf8;             /* INFORMAÇÃO e links: azul */
   --r-info-fundo: #3d4b5c;
 
-  --r-agora: #f4be55;            /* Lamparina (âmbar): SÓ o ponteiro, a faixa de ausência e o foco */
+  --r-agora: #f4be55;            /* Lamparina (âmbar): SÓ a faixa de ausência, o evento iminente/em andamento e o foco */
   --r-foco: #f4be55;             /* anel de foco do teclado */
   --r-faixa-passado: #262a30;    /* a metade "passado" do eixo: mais afundada que o futuro */
   --r-ausencia: color-mix(in srgb, var(--r-agora) 16%, transparent); /* faixa "desde a sua última visita" */

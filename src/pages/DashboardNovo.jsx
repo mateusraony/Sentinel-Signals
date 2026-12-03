@@ -11,7 +11,7 @@ import { useNow } from '@/hooks/useNow';
 import { useLastDbRead } from '@/hooks/useLastDbRead';
 import { useBrowserNotifications } from '@/hooks/useBrowserNotifications';
 import { useMarketContext } from '@/hooks/useMarketContext';
-import { isBandEnabled, formatCountdown } from '@/lib/marketContextBand';
+import { isBandEnabled } from '@/lib/marketContextBand';
 import { assetDataQuality, summarizeDataHealth, formatAge } from '@/lib/assetDataQuality';
 import { isTelegramConfigured } from '@/lib/telegram';
 import { logError } from '@/lib/logger';
@@ -24,7 +24,6 @@ import SignalAlertBanner from '@/components/dashboard/SignalAlertBanner';
 import LoadFailureBanner from '@/components/dashboard/LoadFailureBanner';
 import OwnerKeySettings from '@/components/settings/OwnerKeySettings';
 import TelegramSettings from '@/components/settings/TelegramSettings';
-import RecentAlertsList from '@/components/dashboard/RecentAlertsList';
 import MarketContextBand from '@/components/dashboard/MarketContextBand';
 import PredictiveAnalysis from '@/components/dashboard/PredictiveAnalysis';
 import PerformanceOverview from '@/components/dashboard/PerformanceOverview';
@@ -37,16 +36,17 @@ import CorrelationWidget from '@/components/dashboard/CorrelationWidget';
 import { useDadosRonda } from '@/components/dashboard-novo/useDadosRonda';
 import {
   construirLinhas, ordenarLinhas, filtrarLinhas, montarFaixa, resumoNumerico, opsSemLinha, STATUS_ATIVOS,
-  resumoDosAvisos, resumoDaAgenda, resumoDoDesempenho, itensDeAtencao, linhasDeOpsSemMoeda, riscoDaCarteira, textoRiscoDaCarteira,
+  resumoDoDesempenho, itensDeAtencao, linhasDeOpsSemMoeda, riscoDaCarteira, textoRiscoDaCarteira,
 } from '@/components/dashboard-novo/ronda';
 import {
-  veredito, atencaoPorMoeda, lembretesPendentes, resumoDoCapituloAconteceu, proximoEvento, textoTelaAtualizada, LENTES,
+  veredito, atencaoPorMoeda, lembretesPendentes, estadoDoEvento, resumoMaisAnalises, textoTelaAtualizada, LENTES,
 } from '@/components/dashboard-novo/leitura';
 import { classifyOutcome } from '@/lib/tradeMetrics';
 import { useLente, useUltimaVisita, lerLocal, gravarLocal } from '@/components/dashboard-novo/useLente';
 import { TabelaOperacoes, TabelaOutras } from '@/components/dashboard-novo/Tabela';
 import { Gaveta, TudoSobre, ConteudoLembretes } from '@/components/dashboard-novo/Gavetas';
-import { Capitulo, Parte, ListaEncerradas, ConteudoSistema } from '@/components/dashboard-novo/Capitulos';
+import { Capitulo, Parte, ConteudoSistema } from '@/components/dashboard-novo/Capitulos';
+import LinhaEvento from '@/components/dashboard-novo/LinhaEvento';
 import { LenteSwitch, BotaoConferir, MenuOpcoes, GrupoChips, TEMAS } from '@/components/dashboard-novo/Cabecalho';
 
 const CHAVE_TEMA = 'sentinel-ronda-tema';
@@ -207,17 +207,19 @@ export default function DashboardNovo() {
   // Contagem nunca afirma "0" enquanto carrega ou quando a carga falhou: mostra "—".
   const contagemOps = incerto || dados.ativosCarregando || dados.ativosErro ? '—' : String(linhasOps.length);
   const contagemOutras = incerto || dados.ativosCarregando || dados.ativosErro ? '—' : String(linhasOutras.length);
-  const [vemAberto, setVemAberto] = useState(false);
-  const evento = useMemo(() => proximoEvento(faixa, agoraMs), [faixa, agoraMs]);
-  const abrirOQueVem = () => {
-    setVemAberto(true);
-    requestAnimationFrame(() => {
-      const el = document.getElementById('ronda-cap-vem');
+  // PASSO 2/3: mover para Histórico/Relatório (o capítulo "Mais análises" guarda, por enquanto, o que só existe no Dashboard).
+  const [maisAberto, setMaisAberto] = useState(false);
+  const estadoEvento = useMemo(() => estadoDoEvento(faixa, agoraMs), [faixa, agoraMs]);
+  // A linha do próximo evento abre "Mais análises" e leva o foco à AGENDA completa (a parte é montada na 1ª abertura: espera dois quadros).
+  const abrirAgenda = () => {
+    setMaisAberto(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const el = document.getElementById('ronda-agenda') ?? document.getElementById('ronda-cap-mais');
       if (!el) return;
       const calmo = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       el.scrollIntoView?.({ block: 'start', behavior: calmo ? 'auto' : 'smooth' });
-      /** @type {HTMLElement | null} */ (el.querySelector('.capitulo-botao'))?.focus({ preventScroll: true });
-    });
+      el.focus({ preventScroll: true });
+    }));
   };
 
   const v = veredito({
@@ -366,7 +368,7 @@ export default function DashboardNovo() {
             </p>
           )}
 
-          <section aria-labelledby="ronda-t-ops" className="secao">
+          <section aria-labelledby="ronda-t-ops" className="secao secao-ops">
             <div className="secao-cabeca">
               <h2 id="ronda-t-ops" className="secao-titulo">Operações abertas <span className="numero">({contagemOps})</span></h2>
               <button type="button" className="botao botao-texto" aria-expanded={filtrosAbertos} aria-controls="ronda-filtros-corpo" onClick={() => setFiltrosAbertos((x) => !x)}>
@@ -424,28 +426,31 @@ export default function DashboardNovo() {
               />
             )}
             {lente === LENTES.COMPLETO && carteiraTexto && <p className="carteira" data-testid="ronda-carteira">{carteiraTexto}</p>}
+            <p className="secao-links">
+              <Link to="/trades" className="link-seta">Ver tudo em Trades<ChevronRight size={16} aria-hidden="true" /></Link>
+            </p>
           </section>
 
-          <button type="button" className="proximo-evento" data-testid="ronda-proximo-evento" onClick={abrirOQueVem} aria-expanded={vemAberto} aria-controls="ronda-cap-vem">
-            <span>
-              <span className="pe-rotulo">Próximo evento importante:</span>{' '}
-              {agendaCarregando ? '—' : !faixa.agendaDisponivel ? 'agenda indisponível agora' : evento
-                ? <strong>{evento.nome} {formatCountdown(evento.ms - agoraMs)}{evento.aConfirmar ? ' (data a confirmar)' : ''}</strong>
-                : 'nenhum à vista'}
-            </span>
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
+          <LinhaEvento
+            estado={estadoEvento}
+            agoraMs={agoraMs}
+            carregando={agendaCarregando}
+            agendaDisponivel={faixa.agendaDisponivel}
+            aberto={maisAberto}
+            idCorpo="ronda-cap-mais"
+            onAbrir={abrirAgenda}
+          />
 
           {!dados.ativosCarregando && !dados.ativosErro && (ativos.length > 0) && (
-            <section aria-labelledby="ronda-t-outras" className="secao">
+            <section aria-labelledby="ronda-t-outras" className="secao secao-moedas">
               <div className="secao-cabeca">
-                <h2 id="ronda-t-outras" className="secao-titulo">Outras moedas vigiadas <span className="numero">({contagemOutras})</span></h2>
+                <h2 id="ronda-t-outras" className="secao-titulo">Moedas vigiadas <span className="numero">({contagemOutras})</span></h2>
               </div>
               {linhasOutras.length === 0 ? (
                 <p className="vazio">{linhas.length === 0 ? 'Nenhuma moeda encontrada com esses filtros.' : 'Todas as moedas vigiadas têm operação aberta.'}</p>
               ) : (
                 <TabelaOutras
-                  rotulo="Outras moedas vigiadas"
+                  rotulo="Moedas vigiadas"
                   linhas={linhasOutras}
                   agoraMs={agoraMs}
                   lente={lente}
@@ -459,22 +464,35 @@ export default function DashboardNovo() {
                   revisando={revisarM.isPending}
                 />
               )}
+              <p className="secao-links">
+                <Link to="/alerts" className="link-seta">Ver todos os avisos<ChevronRight size={16} aria-hidden="true" /></Link>
+                <Link to="/assets" className="link-seta">Gerenciar em Ativos<ChevronRight size={16} aria-hidden="true" /></Link>
+              </p>
             </section>
           )}
 
         </div>
 
         <div className="capitulos">
+          {/* PASSO 2/3: mover para Histórico/Relatório. Por enquanto, tudo o que SÓ existe no Dashboard (agenda completa, desempenho, conta virtual,
+              confiança ao vivo, correlação, análise preditiva) fica neste único capítulo recolhido. */}
           <Capitulo
-            titulo="O que aconteceu"
-            resumo={resumoDoCapituloAconteceu({ carregando: dados.carregando, indisponivel: dados.operacoesIndisponiveis || dados.sinaisIndisponiveis, operacoes, sinais })}
+            id="ronda-cap-mais"
+            aberto={maisAberto}
+            onMudar={setMaisAberto}
+            titulo="Mais análises"
+            resumo={resumoMaisAnalises({
+              carregando: dados.carregando,
+              indisponivel: dados.operacoesIndisponiveis,
+              agendaCarregando,
+              operacoes,
+              evento: estadoEvento.evento,
+              agendaDisponivel: faixa.agendaDisponivel,
+              agoraMs,
+            })}
           >
-            <Parte titulo="Operações encerradas nas últimas 24 horas">
-              <ListaEncerradas encerradas={faixa.encerradas} agoraMs={agoraMs} carregando={dados.carregando} indisponivel={dados.operacoesIndisponiveis} />
-            </Parte>
-            <Parte titulo="Histórico de avisos" legado>
-              <p className="nota">{dados.carregando && !dados.sinaisIndisponiveis ? 'Carregando…' : resumoDosAvisos(sinais, agoraMs, dados.sinaisIndisponiveis)}</p>
-              <RecentAlertsList signals={sinais} unavailable={dados.sinaisIndisponiveis} assets={ativos} onSelectAsset={setAtivoSelecionado} />
+            <Parte id="ronda-agenda" titulo="Agenda dos EUA e últimas divulgações" legado>
+              <MarketContextBand />
             </Parte>
             <Parte titulo="Desempenho" legado>
               <p className="nota">{dados.operacoesIndisponiveis ? 'Não foi possível carregar as operações agora.' : dados.carregando ? 'Carregando…' : resumoDoDesempenho(operacoes, (o) => classifyOutcome(o))}</p>
@@ -485,18 +503,6 @@ export default function DashboardNovo() {
                 <CorrelationWidget />
               </div>
             </Parte>
-          </Capitulo>
-
-          <Capitulo id="ronda-cap-vem" aberto={vemAberto} onMudar={setVemAberto} titulo="O que vem" resumo={agendaCarregando ? 'Carregando a agenda…' : resumoDaAgenda(eventos, agoraMs)}>
-            <Parte titulo="Agenda dos EUA e últimas divulgações" legado>
-              <MarketContextBand />
-            </Parte>
-          </Capitulo>
-
-          <Capitulo
-            titulo="Como o sistema enxerga"
-            resumo={dados.ativosCarregando ? '—' : dados.ativosErro ? 'não foi possível verificar' : `${saude.problemCount > 0 ? `${saude.problemCount} ${saude.problemCount === 1 ? 'moeda com problema' : 'moedas com problema'}` : 'dados em dia'}; Telegram ${isTelegramConfigured() ? 'ativo' : 'não configurado'}`}
-          >
             <Parte titulo="Análise preditiva" legado>
               <p className="nota">
                 {dados.sinaisIndisponiveis
@@ -506,6 +512,12 @@ export default function DashboardNovo() {
               </p>
               <PredictiveAnalysis recentSignals={sinais} signalsUnavailable={dados.sinaisIndisponiveis} />
             </Parte>
+          </Capitulo>
+
+          <Capitulo
+            titulo="Como o sistema enxerga"
+            resumo={dados.ativosCarregando ? '—' : dados.ativosErro ? 'não foi possível verificar' : `${saude.problemCount > 0 ? `${saude.problemCount} ${saude.problemCount === 1 ? 'moeda com problema' : 'moedas com problema'}` : 'dados em dia'}; Telegram ${isTelegramConfigured() ? 'ativo' : 'não configurado'}`}
+          >
             <ConteudoSistema
               ativos={ativos}
               ativosCarregando={dados.ativosCarregando}

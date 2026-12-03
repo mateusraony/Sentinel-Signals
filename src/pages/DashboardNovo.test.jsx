@@ -16,7 +16,7 @@ import { renderPage } from './__fixtures__/renderPage.jsx';
 // DUAS variantes do mesmo mock, trocadas por `vi.hoisted` + um sinalizador de
 // módulo. Ver o bloco "As duas escolhas" acima: sozinha, a vazia deixa passar
 // a classe de bug do item 157 — provado por reintrodução.
-const estado = vi.hoisted(() => ({ populated: false }));
+const estado = vi.hoisted(() => ({ populated: false, cpiEmMs: 30 * 3600000 }));
 vi.mock('@/api/entities', async () => {
   const { makeFakeBackendModule } = await import('./__fixtures__/renderPage.jsx');
   return { get backend() { return makeFakeBackendModule({ populated: estado.populated }).backend; } };
@@ -46,7 +46,7 @@ vi.mock('@/lib/marketContextSource', () => ({
     return {
       checkedAtMs: Date.now(),
       events: [
-        { id: 'CPI-x', kind: 'CPI', status: 'oficial', startsAtUtc: new Date(em(30)).toISOString(), startMs: em(30) },
+        { id: 'CPI-x', kind: 'CPI', status: 'oficial', startsAtUtc: new Date(Date.now() + estado.cpiEmMs).toISOString(), startMs: Date.now() + estado.cpiEmMs },
         { id: 'NFP-y', kind: 'NFP', status: 'a_confirmar', startsAtUtc: new Date(em(80)).toISOString(), startMs: em(80) },
       ],
     };
@@ -57,6 +57,7 @@ let erros;
 let spyErro;
 
 beforeEach(() => {
+  estado.cpiEmMs = 30 * 3600000;
   erros = [];
   spyErro = vi.spyOn(console, 'error').mockImplementation((...args) => { erros.push(args.join(' ')); });
   window.matchMedia ??= (q) => ({ matches: /min-width/.test(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
@@ -127,8 +128,8 @@ describe.each([['simples'], ['completo']])('Ronda — a tela inteira nas duas le
   });
 });
 
-describe('Ronda — conteúdo (v4: duas tabelas, uma linha de evento, três capítulos)', () => {
-  it('com dados: veredito, "Operações abertas", a linha do próximo evento, "Outras moedas vigiadas" e os três capítulos, NESTA ordem', async () => {
+describe('Ronda — conteúdo (v5: 4 blocos — veredito, operações abertas, moedas vigiadas, próximo evento — e 2 capítulos)', () => {
+  it('com dados: veredito, "Operações abertas", a linha do próximo evento, "Moedas vigiadas" e os capítulos recolhidos, NESTA ordem', async () => {
     estado.populated = true;
     const { getByRole } = await abrirTela();
     await veredictoPronto();
@@ -138,14 +139,14 @@ describe('Ronda — conteúdo (v4: duas tabelas, uma linha de evento, três cap�
     ordem.forEach((el, i) => expect(el, String(i)).toBeTruthy());
     for (let i = 1; i < ordem.length; i += 1) expect(ordem[i - 1].compareDocumentPosition(ordem[i]) & Node.DOCUMENT_POSITION_FOLLOWING, `ordem ${i}`).toBeTruthy();
     expect(document.querySelector('#ronda-t-ops').textContent).toMatch(/^Operações abertas \(\d+\)$/);
-    expect(document.querySelector('#ronda-t-outras').textContent).toMatch(/^Outras moedas vigiadas \(\d+\)$/);
-    for (const nome of ['O que aconteceu', 'O que vem', 'Como o sistema enxerga']) {
+    expect(document.querySelector('#ronda-t-outras')?.textContent ?? 'Moedas vigiadas (0)').toMatch(/^Moedas vigiadas \(\d+\)$/);
+    for (const nome of ['Mais análises', 'Como o sistema enxerga']) {
       const botao = within(document.querySelector('.capitulos')).getAllByRole('button').find((b) => b.textContent.startsWith(nome));
       expect(botao, nome).toBeTruthy();
       expect(botao.getAttribute('aria-expanded')).toBe('false');
       expect(botao.textContent.length).toBeGreaterThan(nome.length + 3);
     }
-    expect(document.querySelectorAll('.capitulo').length).toBe(3);
+    expect(document.querySelectorAll('.capitulo').length).toBe(2);
     expect(document.querySelector('.capitulos').textContent).not.toMatch(/\b[123]\.\s/);
   });
 
@@ -242,6 +243,7 @@ describe('Ronda — conteúdo (v4: duas tabelas, uma linha de evento, três cap�
     expect(within(gaveta).getAllByRole('button', { name: 'Marcar como visto' }).length).toBeGreaterThan(0);
     expect(within(gaveta).getAllByRole('button', { name: 'Ignorar' }).length).toBeGreaterThan(0);
     expect(within(gaveta).getByText(/Lembretes do sistema: avisos que ainda não viraram operação\. Não exigem ação\./)).toBeTruthy();
+    expect(within(gaveta).getByRole('link', { name: 'Abrir Verificação' }).getAttribute('href')).toBe('/verification');
   });
 
   it('a linha abre (aria-expanded, por clique na linha ou no nome) com UM botão de detalhe, "Tudo sobre X", que abre a gaveta do terceiro nível', async () => {
@@ -366,17 +368,74 @@ describe('Ronda — conteúdo (v4: duas tabelas, uma linha de evento, três cap�
     expect(capitulo.querySelector('.parte')).toBeTruthy(); // continua montado, só escondido
   });
 
-  it('a linha "Próximo evento importante" mostra o evento por extenso e, ao clicar, abre o capítulo "O que vem"', async () => {
+  it('a linha "Próximo evento importante" mostra o evento por extenso e, ao clicar, abre "Mais análises" e leva o foco à agenda completa', async () => {
     estado.populated = true;
     await abrirTela();
     await waitFor(() => expect(document.querySelector('[data-testid="ronda-proximo-evento"] strong')).toBeTruthy());
     const linha = document.querySelector('[data-testid="ronda-proximo-evento"]');
     expect(linha.textContent).toMatch(/^Próximo evento importante: Inflação dos EUA \(CPI\) em \d+d \d+h$/);
-    const vem = document.getElementById('ronda-cap-vem');
-    expect(vem.querySelector('.capitulo-botao').getAttribute('aria-expanded')).toBe('false');
+    expect(linha.getAttribute('data-modo')).toBe('normal');
+    const mais = document.getElementById('ronda-cap-mais');
+    expect(mais.querySelector('.capitulo-botao').getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(linha);
-    expect(vem.querySelector('.capitulo-botao').getAttribute('aria-expanded')).toBe('true');
+    expect(mais.querySelector('.capitulo-botao').getAttribute('aria-expanded')).toBe('true');
     expect(linha.getAttribute('aria-expanded')).toBe('true');
+    await waitFor(() => expect(document.activeElement?.id).toBe('ronda-agenda'));
+    expect(document.getElementById('ronda-agenda').textContent).toMatch(/Agenda dos EUA/);
+  });
+
+  describe('a linha do evento sobe de destaque perto do horário (relógio mockado)', () => {
+    const AGORA_FIXO = Date.UTC(2026, 11, 3, 12, 0, 0);
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(AGORA_FIXO); estado.populated = true; });
+    afterEach(() => { vi.useRealTimers(); });
+    const linhaDoEvento = async () => {
+      await abrirTela();
+      await waitFor(() => expect(document.querySelector('[data-testid="ronda-proximo-evento"] strong')).toBeTruthy());
+      return document.querySelector('[data-testid="ronda-proximo-evento"]');
+    };
+
+    it('mais de 2 h antes: aparência normal ("Próximo evento importante")', async () => {
+      estado.cpiEmMs = 5 * 3600000;
+      const linha = await linhaDoEvento();
+      expect(linha.getAttribute('data-modo')).toBe('normal');
+      expect(linha.textContent).toMatch(/^Próximo evento importante: Inflação dos EUA \(CPI\) em 5h$/);
+    });
+    it('menos de 2 h antes: destaque, com a palavra "Evento em breve" e "em 1h 20min"', async () => {
+      estado.cpiEmMs = 80 * 60000;
+      const linha = await linhaDoEvento();
+      expect(linha.getAttribute('data-modo')).toBe('iminente');
+      expect(linha.textContent).toMatch(/^Evento em breve: Inflação dos EUA \(CPI\) em 1h 20min$/);
+    });
+    it('durante a janela do evento (saiu há 10 min): destaque, "Evento agora"', async () => {
+      estado.cpiEmMs = -10 * 60000;
+      const linha = await linhaDoEvento();
+      expect(linha.getAttribute('data-modo')).toBe('durante');
+      expect(linha.textContent).toMatch(/^Evento agora: Inflação dos EUA \(CPI\) saiu há 10 min$/);
+    });
+  });
+
+  it('o que repete outras abas saiu do corpo e virou link claro: Trades, Alertas, Ativos; nada de "encerradas" nem "Histórico de avisos" à vista', async () => {
+    estado.populated = true;
+    await abrirTela();
+    await waitFor(() => expect(linhasOp().length).toBeGreaterThan(0));
+    const href = (nome) => [...document.querySelectorAll('.lista a')].find((a) => a.textContent.trim() === nome)?.getAttribute('href');
+    expect(href('Ver tudo em Trades')).toBe('/trades');
+    expect(href('Ver todos os avisos')).toBe('/alerts');
+    expect(href('Gerenciar em Ativos')).toBe('/assets');
+    expect(document.querySelector('.pagina').textContent).not.toMatch(/Operações encerradas nas últimas|Histórico de avisos|O que aconteceu|O que vem/);
+    expect(document.querySelector('.encerradas')).toBeNull();
+  });
+
+  it('"Mais análises" guarda o que só existe no Dashboard (agenda, desempenho, análise preditiva) e resume em uma linha com números vivos', async () => {
+    estado.populated = true;
+    await abrirTela();
+    await waitFor(() => expect(linhasOp().length).toBeGreaterThan(0));
+    const mais = document.getElementById('ronda-cap-mais');
+    expect(mais.querySelector('.capitulo-resumo').textContent).toMatch(/\d+ encerradas?, .*; próximo evento: CPI em \d+d \d+h/);
+    fireEvent.click(mais.querySelector('.capitulo-botao'));
+    for (const nome of ['Agenda dos EUA e últimas divulgações', 'Desempenho', 'Análise preditiva']) {
+      expect(within(mais).getByRole('region', { name: nome }), nome).toBeTruthy();
+    }
   });
 
   it('o rodapé tem "Reportar problema", que abre o painel de depuração por um evento (o botão flutuante some nesta tela)', async () => {

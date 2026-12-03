@@ -5,7 +5,7 @@ import {
   cotacaoVigente, opsSemLinha, COTACAO_VELHA_MS,
   desfechoDaOperacao, itensDeAtencao, linhasDosNumeros, riscoDaCarteira, textoRiscoDaCarteira,
   colunasDaOperacao, tresFrasesDaOperacao, duracaoCurta, linhasDeOpsSemMoeda,
-  URGENCIA, JANELA, LIMIAR_PERTO_DO_STOP, fmtPct, fmtPctComSinal, fmtR, haQuanto, duracao, resumoDaFaixa, resumoDaAgenda, resumoDoDesempenho,
+  URGENCIA, JANELA, LIMIAR_PERTO_DO_STOP, fmtPct, fmtPctComSinal, fmtR, haQuanto, duracao, resumoDaFaixa, resumoDoDesempenho,
 } from './ronda';
 
 const H = 3600 * 1000;
@@ -289,9 +289,7 @@ describe('formatadores e detalhes', () => {
     const { frase } = fraseDaMoeda({ simbolo: 'BTC', op: venda, preco: 101, perto: false, qualidade: { status: 'ok' } }, AGORA);
     expect(frase).toMatch(/vendido \(aposta na queda\), perdendo\./);
   });
-  it('resumos de uma linha das barras recolhidas', () => {
-    expect(resumoDaAgenda(null, AGORA)).toMatch(/indisponível/);
-    expect(resumoDaAgenda([{ id: 'c', kind: 'CPI', startMs: AGORA + 44 * H }, { id: 'n', kind: 'NFP', startMs: AGORA - 72 * H }], AGORA)).toBe('Próximo: CPI em 1d 20h. Última divulgação: Payroll há 3 dias.');
+  it('resumo de uma linha do desempenho', () => {
     expect(resumoDoDesempenho([opBuy({ status: 'STOP_HIT' })], () => 'LOSS')).toMatch(/1 operação encerrada: 0 com ganho, 1 com perda/);
     expect(resumoDoDesempenho([], () => 'WIN')).toMatch(/Nenhuma operação encerrada/);
   });

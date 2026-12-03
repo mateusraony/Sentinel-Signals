@@ -243,10 +243,26 @@
 }
 .ronda .proximo-evento:hover { background: var(--r-superficie); }
 .ronda .pe-rotulo { color: var(--r-texto-suave); }
+/* evento iminente (2 h antes) ou em andamento (30 min depois): fundo e borda âmbar sutis; a PALAVRA do rótulo também muda ("Evento em breve:", "Evento agora:") */
+.ronda .proximo-evento[data-modo='iminente'], .ronda .proximo-evento[data-modo='durante'] { border-color: var(--r-agora); background: var(--r-ausencia); }
+.ronda .proximo-evento[data-modo='iminente'] .pe-rotulo, .ronda .proximo-evento[data-modo='durante'] .pe-rotulo { color: var(--r-texto); font-weight: 600; }
+
+/* links para a aba onde a lista inteira mora ("Ver tudo em Trades", "Gerenciar em Ativos"): texto claro, alvo de 44 px */
+.ronda .secao-links { margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 22px; }
+.ronda .lembretes-gaveta .secao-links { justify-content: flex-start; }
+.ronda .secao > .secao-links { margin-top: -6px; }
+.ronda .link-seta { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; color: var(--r-info); font-size: var(--r-t-corpo); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ── estreito (celular): cada linha vira um cartão ── */
 @container lista (max-width: 719px) {
   .ronda .lista { gap: 22px; }
+  /* uma lista só: as operações em cima, logo abaixo as moedas vigiadas e, por último, a linha do evento (que sobe ao topo quando está perto) */
+  .ronda .lista { gap: 14px; }
+  .ronda .lista > .ausencia-frase { order: -1; }
+  .ronda .lista > .secao-ops { order: 1; }
+  .ronda .lista > .secao-moedas { order: 2; }
+  .ronda .lista > .proximo-evento { order: 3; margin-top: 8px; }
+  .ronda .lista > .proximo-evento:not([data-modo='normal']) { order: 0; margin-top: 0; }
   .ronda .tabela[data-tipo='operacoes'] { background: transparent; border: 0; }
   .ronda .tabela[data-lente='completo'] .tabela-rolagem { max-height: none; overflow: visible; }
   .ronda .tabela table, .ronda .tabela tbody, .ronda .tabela tr, .ronda .tabela td, .ronda .tabela tbody th { display: block; }

@@ -1,12 +1,10 @@
 import React, { useId, useRef, useState } from 'react';
 import { ChevronDown, BellRing, BellOff, CircleCheck, TriangleAlert } from 'lucide-react';
-import TokenIcon from '@/components/TokenIcon';
 import { summarizeDataHealth, formatAge } from '@/lib/assetDataQuality';
 import { isTelegramConfigured } from '@/lib/telegram';
 import { SCAN_CADENCE_MIN } from '@/lib/pollingIntervals';
 import { ASSET_STALE_GRACE_MIN } from '@/lib/assetHealthcheck';
-import { haQuanto, linhasDosNumeros } from './ronda';
-import { Desfecho } from './Marcas';
+import { linhasDosNumeros } from './ronda';
 
 /**
  * Um CAPÍTULO da parte de baixo da tela (sem número): o título e um RESUMO DE UMA LINHA, ao vivo, ficam sempre visíveis; o conteúdo só é montado
@@ -44,38 +42,16 @@ export function Capitulo({ titulo, resumo, children, padraoAberto = false, abert
   );
 }
 
-/** Uma parte dentro de um capítulo (título pequeno + conteúdo). */
-export function Parte({ titulo, children, legado = false }) {
+/**
+ * Uma parte dentro de um capítulo (título pequeno + conteúdo). Com `id`, a parte pode receber o foco por programa (a linha do próximo evento leva até a agenda).
+ * @param {{ titulo: string, children: any, legado?: boolean, id?: string }} props
+ */
+export function Parte({ titulo, children, legado = false, id }) {
   return (
-    <section className="parte" aria-label={titulo}>
+    <section className="parte" aria-label={titulo} id={id} tabIndex={id ? -1 : undefined}>
       <h3 className="parte-titulo">{titulo}</h3>
       {legado ? <div className="ronda-legado">{children}</div> : children}
     </section>
-  );
-}
-
-/** As operações encerradas nas últimas 24 h (✓/✕ e o desfecho por extenso). */
-export function ListaEncerradas({ encerradas, agoraMs, carregando, indisponivel }) {
-  if (indisponivel) return <p className="vazio">Não foi possível carregar as operações agora.</p>;
-  if (carregando) return <p className="vazio">—</p>;
-  if (encerradas.length === 0) return <p className="vazio">Nenhuma operação encerrada nas últimas 24 horas.</p>;
-  return (
-    <ul className="encerradas">
-      {[...encerradas].reverse().map((b) => {
-        const resultado = b.resultado === 'WIN' ? 'ganho' : b.resultado === 'LOSS' ? 'perda' : 'zero';
-        return (
-          <li key={b.id} className="encerrada" data-resultado={resultado}>
-            <span className="encerrada-marca"><Desfecho resultado={resultado} /></span>
-            <TokenIcon symbol={`${b.simbolo}USDT`} size={20} />
-            <span>
-              <strong>{b.simbolo}</strong>, operação de {b.lado}: {b.desfecho.texto}
-              {resultado === 'ganho' ? ', com ganho' : resultado === 'perda' ? ', com perda' : ', no zero a zero'}.
-              <span className="nota"> Encerrada {haQuanto(b.fimMs, agoraMs)}{b.tp1 ? '; a 1ª meta já tinha saído' : ''}.</span>
-            </span>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 

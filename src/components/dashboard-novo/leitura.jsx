@@ -11,7 +11,7 @@ import { isClosedOp, getClosedAt, classifyOutcome } from '@/lib/tradeMetrics';
 import {
   curto, fmtPctComSinal, fmtPct, fmtPreco, resultadoEmAberto, distanciaAoStop, haQuanto,
 } from './ronda';
-import { EVENT_META } from '@/lib/marketContextBand';
+import { EVENT_META, JUST_RELEASED_MS, formatCountdown } from '@/lib/marketContextBand';
 
 /** Variáveis CSS inline (`--p`, `--q`) para o React: o tipo `CSSProperties` não conhece chaves que começam com `--`. */
 export const cssVars = (obj) => /** @type {import('react').CSSProperties} */ (/** @type {any} */ (obj));
@@ -258,22 +258,6 @@ export function distanciaTexto(op, preco) {
 
 /* ───────────────────────────── resumos de uma linha dos capítulos (ao vivo, no cabeçalho de cada um) ───────────────────────────── */
 
-/**
- * "O que aconteceu · 3 encerradas, 38 avisos, acerto 63%". Sem dado: "—" (nunca "0" enquanto carrega ou quando a carga falhou).
- * @param {{ carregando?: boolean, indisponivel?: boolean, operacoes?: any[], sinais?: any[] }} e
- */
-export function resumoDoCapituloAconteceu({ carregando = false, indisponivel = false, operacoes = [], sinais = [] } = {}) {
-  if (indisponivel) return 'não foi possível carregar';
-  if (carregando) return '—';
-  const fechadas = operacoes.filter((o) => isClosedOp(o));
-  const r = { WIN: 0, LOSS: 0, BE: 0 };
-  for (const o of fechadas) { const c = classifyOutcome(o); if (c in r) r[c] += 1; }
-  const medidas = r.WIN + r.LOSS + r.BE;
-  const taxa = medidas > 0 ? `acerto ${Math.round((r.WIN / medidas) * 100)}%` : 'sem acerto medido ainda';
-  const avisos = sinais.filter((s) => s?.source === 'range_filter').length;
-  return `${fechadas.length} ${plural(fechadas.length, 'encerrada', 'encerradas')}, ${avisos} ${plural(avisos, 'aviso', 'avisos')}, ${taxa}`;
-}
-
 /* ───────────────────────────── v3.1: moeda sem operação, melhor/pior ponto, nome do evento ───────────────────────────── */
 
 export const JANELA_SEM_AVISO_MS = 48 * 3600 * 1000;
@@ -345,6 +329,43 @@ export function proximoEvento(faixa, agoraMs) {
   ].sort((a, b) => a.ms - b.ms);
   const e = candidatos[0];
   return e ? { kind: e.kind, nome: nomeDoEvento(e.kind), ms: e.ms, aConfirmar: e.aConfirmar === true } : null;
+}
+
+/** Quanto tempo antes do horário o evento "sobe de destaque" na linha do próximo evento (2 h). */
+export const EVENTO_IMINENTE_MS = 2 * 3600 * 1000;
+
+/**
+ * O estado da linha "Próximo evento importante", só pelo relógio (`agoraMs` entra por parâmetro, então é testável com relógio mockado):
+ *  - `durante`: um evento da agenda começou há menos de 30 min (a mesma janela de "acabou de sair" do resto do app, `JUST_RELEASED_MS`);
+ *  - `iminente`: o próximo evento é daqui a 2 h ou menos (e a data está confirmada: evento "a confirmar" nunca sobe de destaque);
+ *  - `normal`: qualquer outro caso, inclusive sem agenda (`evento` nulo).
+ * @param {{ eventos?: any[], proximoFora?: any }} faixa saída de `montarFaixa`
+ * @returns {{ modo: 'normal'|'iminente'|'durante', evento: null | { kind: string, nome: string, ms: number, aConfirmar: boolean } }}
+ */
+export function estadoDoEvento(faixa, agoraMs) {
+  const andando = (faixa?.eventos ?? [])
+    .filter((e) => ehNumero(e?.ms) && e.aConfirmar !== true && e.ms <= agoraMs && agoraMs - e.ms < JUST_RELEASED_MS)
+    .sort((a, b) => b.ms - a.ms)[0];
+  if (andando) return { modo: 'durante', evento: { kind: andando.kind, nome: nomeDoEvento(andando.kind), ms: andando.ms, aConfirmar: false } };
+  const prox = proximoEvento(faixa, agoraMs);
+  if (prox && !prox.aConfirmar && prox.ms - agoraMs <= EVENTO_IMINENTE_MS) return { modo: 'iminente', evento: prox };
+  return { modo: 'normal', evento: prox };
+}
+
+/**
+ * O resumo de uma linha do capítulo "Mais análises" (2 números vivos + o próximo evento): "27 encerradas, acerto 63%; próximo evento: CPI em 2d 10h".
+ * "—" enquanto carrega, "não foi possível carregar" quando a carga falhou (nunca um "0" inventado).
+ */
+export function resumoMaisAnalises({ carregando = false, indisponivel = false, agendaCarregando = false, operacoes = [], evento = null, agendaDisponivel = true, agoraMs = Date.now() } = {}) {
+  if (indisponivel) return 'não foi possível carregar';
+  if (carregando) return '—';
+  const fechadas = operacoes.filter((o) => isClosedOp(o));
+  const r = { WIN: 0, LOSS: 0, BE: 0 };
+  for (const o of fechadas) { const c = classifyOutcome(o); if (c in r) r[c] += 1; }
+  const medidas = r.WIN + r.LOSS + r.BE;
+  const taxa = medidas > 0 ? `acerto ${Math.round((r.WIN / medidas) * 100)}%` : 'sem acerto medido ainda';
+  const agenda = agendaCarregando ? '—' : !agendaDisponivel ? 'agenda indisponível' : evento ? `${EVENT_META[evento.kind]?.short ?? evento.nome} ${formatCountdown(evento.ms - agoraMs)}` : 'nenhum à vista';
+  return `${fechadas.length} ${plural(fechadas.length, 'encerrada', 'encerradas')}, ${taxa}; próximo evento: ${agenda}`;
 }
 
 /** Lista de colunas da tabela, por lente (a MESMA tela: o Completo só acrescenta colunas à direita). */
