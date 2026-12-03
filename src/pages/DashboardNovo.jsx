@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, SlidersHorizontal, CircleAlert, LoaderCircle, CloudOff, Eye, CircleCheck } from 'lucide-react';
+import { Search, SlidersHorizontal, CircleAlert, LoaderCircle, CloudOff, Eye, CircleCheck, ChevronRight } from 'lucide-react';
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 import '@/components/dashboard-novo/tokens.css';
 import '@/components/dashboard-novo/ronda.css';
@@ -11,7 +11,7 @@ import { useNow } from '@/hooks/useNow';
 import { useLastDbRead } from '@/hooks/useLastDbRead';
 import { useBrowserNotifications } from '@/hooks/useBrowserNotifications';
 import { useMarketContext } from '@/hooks/useMarketContext';
-import { isBandEnabled } from '@/lib/marketContextBand';
+import { isBandEnabled, formatCountdown } from '@/lib/marketContextBand';
 import { formatLastUpdate } from '@/lib/lastUpdateFormat';
 import { assetDataQuality, summarizeDataHealth, formatAge } from '@/lib/assetDataQuality';
 import { isTelegramConfigured } from '@/lib/telegram';
@@ -41,11 +41,11 @@ import {
   resumoDosAvisos, resumoDaAgenda, resumoDoDesempenho, itensDeAtencao, linhasDeOpsSemMoeda, riscoDaCarteira, textoRiscoDaCarteira,
 } from '@/components/dashboard-novo/ronda';
 import {
-  veredito, escalaR, atencaoPorMoeda, lembretesPendentes, resumoDoCapituloAconteceu, LENTES,
+  veredito, atencaoPorMoeda, lembretesPendentes, resumoDoCapituloAconteceu, proximoEvento, LENTES,
 } from '@/components/dashboard-novo/leitura';
 import { classifyOutcome } from '@/lib/tradeMetrics';
 import { useLente, useUltimaVisita, lerLocal, gravarLocal } from '@/components/dashboard-novo/useLente';
-import Instrumento from '@/components/dashboard-novo/Instrumento';
+import { TabelaOperacoes, TabelaOutras } from '@/components/dashboard-novo/Tabela';
 import { Gaveta, TudoSobre, ConteudoLembretes } from '@/components/dashboard-novo/Gavetas';
 import { Capitulo, Parte, ListaEncerradas, ConteudoSistema } from '@/components/dashboard-novo/Capitulos';
 import { LenteSwitch, BotaoConferir, MenuOpcoes, GrupoChips, TEMAS } from '@/components/dashboard-novo/Cabecalho';
@@ -75,20 +75,6 @@ const FILTROS_TF = [
   { id: '1d', nome: '1D' },
 ];
 
-/** Segue uma media query (`true` quando ela vale). Sem matchMedia (testes), usa `padrao`. */
-function useConsulta(consulta, padrao) {
-  const [ok, setOk] = useState(() => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(consulta).matches : padrao));
-  useEffect(() => {
-    if (!window.matchMedia) return undefined;
-    const m = window.matchMedia(consulta);
-    const ler = () => setOk(m.matches);
-    ler();
-    m.addEventListener?.('change', ler);
-    return () => m.removeEventListener?.('change', ler);
-  }, [consulta]);
-  return ok;
-}
-
 const ORDENS = [
   { id: 'urgencia', nome: 'Mais urgente' },
   { id: 'nota', nome: 'Maior nota' },
@@ -100,8 +86,8 @@ const ICONES_VEREDITO = { ok: CircleCheck, calmo: Eye, atencao: CircleAlert, err
 /**
  * "Ronda" — a nova tela inicial (rota /dashboard-novo), em paralelo ao Dashboard atual (`/`), com os MESMOS dados.
  * Só visual: lê pelos mesmos hooks e pelo adaptador `backend`; não toca motor, scanner, regras, servidor nem banco.
- * Estrutura: cabeçalho (lente, lembretes, opções) → veredito (uma frase e um número) → o instrumento (eixo de tempo comum com o ponteiro AGORA e uma tira
- * por moeda) → três capítulos recolhíveis ("O que aconteceu", "O que vem", "Como o sistema enxerga") → rodapé.
+ * Estrutura (v4, a mais simples): cabeçalho (lente, lembretes, opções) → veredito (uma frase e um número) → "Operações abertas" (tabela) → uma linha com o próximo evento → "Outras moedas vigiadas"
+ * (tabela) → três capítulos recolhíveis ("O que aconteceu", "O que vem", "Como o sistema enxerga") → rodapé.
  */
 export default function DashboardNovo() {
   const [tema, setTema] = useState(lerTemaInicial);
@@ -114,7 +100,6 @@ export default function DashboardNovo() {
   const [raiz, setRaiz] = useState(null); // a raiz da tela: gavetas e menus montam DENTRO dela para herdar as cores do tema
 
   const agoraMs = useNow(30 * 1000);
-  const celular = useConsulta('(max-width: 719px)', false); // no celular a busca fica dentro de "Buscar e filtrar" (a lista começa mais perto do topo)
   const ultimaLeitura = useLastDbRead();
   const dados = useDadosRonda();
   const queryClient = useQueryClient();
@@ -171,11 +156,9 @@ export default function DashboardNovo() {
     () => ordenarLinhas(filtrarLinhas([...linhasTodas, ...linhasExtras], { busca, lado: filtroLado, tf: filtroTf }), ordem),
     [linhasTodas, linhasExtras, busca, filtroLado, filtroTf, ordem],
   );
-  // A régua do Fio é a MESMA para todas as moedas: calculada sobre TODAS as operações abertas (não só as filtradas), para não mudar ao filtrar.
-  const escala = useMemo(
-    () => escalaR([...linhasTodas, ...linhasExtras].filter((l) => l.op).map((l) => ({ op: l.op, preco: l.preco }))),
-    [linhasTodas, linhasExtras],
-  );
+  // As duas tabelas: operações abertas (já na ordem pedida, a mais urgente primeiro) e as outras moedas vigiadas.
+  const linhasOps = useMemo(() => linhas.filter((l) => l.op), [linhas]);
+  const linhasOutras = useMemo(() => linhas.filter((l) => !l.op), [linhas]);
 
   const dadosAtrasados = useMemo(
     () => ativos.filter((a) => ['stale', 'error', 'unknown'].includes(assetDataQuality(a, agoraMs).status)).length,
@@ -222,7 +205,21 @@ export default function DashboardNovo() {
   const revisar = useCallback((args) => revisarM.mutate(args), [revisarM]);
 
   const filtrosAtivos = busca !== '' || filtroLado !== 'all' || filtroTf !== 'all' || ordem !== 'urgencia';
-  const contagemLista = dados.ativosCarregando || dados.ativosErro ? '—' : String(linhas.length);
+  // Contagem nunca afirma "0" enquanto carrega ou quando a carga falhou: mostra "—".
+  const contagemOps = incerto || dados.ativosCarregando || dados.ativosErro ? '—' : String(linhasOps.length);
+  const contagemOutras = incerto || dados.ativosCarregando || dados.ativosErro ? '—' : String(linhasOutras.length);
+  const [vemAberto, setVemAberto] = useState(false);
+  const evento = useMemo(() => proximoEvento(faixa, agoraMs), [faixa, agoraMs]);
+  const abrirOQueVem = () => {
+    setVemAberto(true);
+    requestAnimationFrame(() => {
+      const el = document.getElementById('ronda-cap-vem');
+      if (!el) return;
+      const calmo = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView?.({ block: 'start', behavior: calmo ? 'auto' : 'smooth' });
+      /** @type {HTMLElement | null} */ (el.querySelector('.capitulo-botao'))?.focus({ preventScroll: true });
+    });
+  };
 
   const v = veredito({
     carregando: dados.carregando, erro: dados.erro, monitoradas: ativos.length, linhas: linhasTodas, dadosAtrasados, opsExtras,
@@ -246,7 +243,7 @@ export default function DashboardNovo() {
   const scanTexto = !incerto && saude.status !== 'empty'
     ? (saude.lastScanAgeMin === null
       ? 'Ainda sem leitura de preços.'
-      : `Último scan ${saude.lastScanAgeMin === 0 ? 'agora' : `há ${formatAge(saude.lastScanAgeMin)}`}${saude.problemCount > 0 ? `, com ${saude.problemCount} ${saude.problemCount === 1 ? 'moeda com problema' : 'moedas com problema'}` : ', tudo em dia'}.`)
+      : `Último scan ${saude.lastScanAgeMin === 0 ? 'agora' : `há ${formatAge(saude.lastScanAgeMin)}`}${saude.problemCount > 0 ? `, com ${saude.problemCount} ${saude.problemCount === 1 ? 'moeda com problema' : 'moedas com problema'}` : ''}`)
     : null;
 
   const CAMPO_BUSCA = (
@@ -359,78 +356,114 @@ export default function DashboardNovo() {
             <p className="veredito-apoio">{v.apoio}</p>
           </div>
           {v.tom === 'erro' && <button type="button" className="botao" onClick={dados.refazerTudo}>Tentar de novo</button>}
+          <p className="veredito-simulado">Operações simuladas: nenhum dinheiro real é movido{scanTexto ? ` · ${scanTexto}` : ''}</p>
+        </section>
+
+        <div className="lista" aria-label="Moedas vigiadas">
           {ausencia && (
             <p className="ausencia-frase" data-testid="ronda-ausencia">
               <span>{ausencia.frase}</span>
               <button type="button" className="botao botao-texto" onClick={marcarComoVisto}>Marcar como visto</button>
             </p>
           )}
-          <p className="veredito-simulado">Operações simuladas pelo painel: nenhum dinheiro real é movido.</p>
-          {scanTexto && <p className="nota veredito-nota">{scanTexto}</p>}
-        </section>
 
-        <section className="lista" aria-label="Situação por moeda">
-          <div className="lista-cabeca">
-            <h2 className="secao-titulo">Moedas <span className="numero">({contagemLista})</span></h2>
-            <div className="lista-controles">
-              {!celular && CAMPO_BUSCA}
+          <section aria-labelledby="ronda-t-ops" className="secao">
+            <div className="secao-cabeca">
+              <h2 id="ronda-t-ops" className="secao-titulo">Operações abertas <span className="numero">({contagemOps})</span></h2>
               <button type="button" className="botao botao-texto" aria-expanded={filtrosAbertos} aria-controls="ronda-filtros-corpo" onClick={() => setFiltrosAbertos((x) => !x)}>
-                <SlidersHorizontal size={16} aria-hidden="true" />{celular ? 'Buscar e filtrar' : 'Filtros e ordem'}{filtrosAtivos ? ' (ligados)' : ''}
+                <SlidersHorizontal size={16} aria-hidden="true" />Buscar e filtrar{filtrosAtivos ? ' (ligados)' : ''}
               </button>
             </div>
-          </div>
-          {filtrosAtivos && (
-            <p className="nota filtros-resumo">
-              Filtros ligados: {[
-                busca ? `busca “${busca}”` : null,
-                filtroLado !== 'all' ? FILTROS_LADO.find((f) => f.id === filtroLado).nome.toLowerCase() : null,
-                filtroTf !== 'all' ? `gráfico ${filtroTf.toUpperCase()}` : null,
-                ordem !== 'urgencia' ? `ordem por ${ordem === 'nota' ? 'nota' : 'prioridade'}` : null,
-              ].filter(Boolean).join(', ')}.
-            </p>
-          )}
-          <div id="ronda-filtros-corpo" hidden={!filtrosAbertos} className="filtros-corpo">
-            {celular && CAMPO_BUSCA}
-            <GrupoChips nome="Mostrar" opcoes={FILTROS_LADO} valor={filtroLado} onMudar={setFiltroLado} />
-            <GrupoChips nome="Gráfico" opcoes={FILTROS_TF} valor={filtroTf} onMudar={setFiltroTf} />
-            <GrupoChips nome="Ordem" opcoes={ORDENS} valor={ordem} onMudar={setOrdem} />
-          </div>
+            {filtrosAtivos && (
+              <p className="nota filtros-resumo">
+                Filtros ligados: {[
+                  busca ? `busca “${busca}”` : null,
+                  filtroLado !== 'all' ? FILTROS_LADO.find((f) => f.id === filtroLado).nome.toLowerCase() : null,
+                  filtroTf !== 'all' ? `gráfico ${filtroTf.toUpperCase()}` : null,
+                  ordem !== 'urgencia' ? `ordem por ${ordem === 'nota' ? 'nota' : 'prioridade'}` : null,
+                ].filter(Boolean).join(', ')}.
+              </p>
+            )}
+            <div id="ronda-filtros-corpo" hidden={!filtrosAbertos} className="filtros-corpo">
+              {CAMPO_BUSCA}
+              <GrupoChips nome="Mostrar" opcoes={FILTROS_LADO} valor={filtroLado} onMudar={setFiltroLado} />
+              <GrupoChips nome="Gráfico" opcoes={FILTROS_TF} valor={filtroTf} onMudar={setFiltroTf} />
+              <GrupoChips nome="Ordem" opcoes={ORDENS} valor={ordem} onMudar={setOrdem} />
+            </div>
 
-          {dados.ativosCarregando ? (
-            <div className="esqueleto-linhas" role="status" aria-label="Carregando as moedas">
-              {[1, 2, 3].map((i) => <div key={i} className="esqueleto-linha" />)}
-            </div>
-          ) : dados.ativosErro ? (
-            <div className="aviso" role="alert" data-tom="atencao">
-              <CircleAlert size={17} aria-hidden="true" />
-              <span>Não foi possível carregar as moedas monitoradas agora. Use “Tentar de novo” acima.</span>
-            </div>
-          ) : ativos.length === 0 ? (
-            <p className="vazio">
-              Nenhuma moeda monitorada. <Link to="/assets" className="link">Ir para Ativos</Link> para adicionar pares.
-            </p>
-          ) : linhas.length === 0 ? (
-            <p className="vazio">Nenhuma moeda encontrada com esses filtros.</p>
-          ) : (
-            <Instrumento
-              linhas={linhas}
-              faixa={faixa}
-              agoraMs={agoraMs}
-              lente={lente}
-              escala={escala}
-              atencao={atencao}
-              pendentes={pendentesLista}
-              abertas={abertas}
-              onAlternar={alternar}
-              ausencia={ausencia}
-              variacoes={dados.variacoes}
-              onTudoSobre={setTudoSobre}
-              revisar={revisar}
-              revisando={revisarM.isPending}
-            />
+            {dados.ativosCarregando ? (
+              <div className="esqueleto-linhas" role="status" aria-label="Carregando as moedas">
+                {[1, 2].map((i) => <div key={i} className="esqueleto-linha" />)}
+              </div>
+            ) : dados.ativosErro ? (
+              <div className="aviso" role="alert" data-tom="atencao">
+                <CircleAlert size={17} aria-hidden="true" />
+                <span>Não foi possível carregar as moedas monitoradas agora. Use “Tentar de novo” acima.</span>
+              </div>
+            ) : ativos.length === 0 && linhasExtras.length === 0 ? (
+              <p className="vazio">
+                Nenhuma moeda monitorada. <Link to="/assets" className="link">Ir para Ativos</Link> para adicionar pares.
+              </p>
+            ) : linhasOps.length === 0 ? (
+              <p className="vazio" data-testid="ronda-sem-operacoes">
+                {incerto ? '—' : linhas.length === 0 ? 'Nenhuma moeda encontrada com esses filtros.' : 'Nenhuma operação aberta agora.'}
+              </p>
+            ) : (
+              <TabelaOperacoes
+                rotulo="Operações abertas"
+                linhas={linhasOps}
+                agoraMs={agoraMs}
+                lente={lente}
+                atencao={atencao}
+                pendentes={pendentesLista}
+                abertas={abertas}
+                onAlternar={alternar}
+                variacoes={dados.variacoes}
+                onTudoSobre={setTudoSobre}
+                revisar={revisar}
+                revisando={revisarM.isPending}
+              />
+            )}
+            {lente === LENTES.COMPLETO && carteiraTexto && <p className="carteira" data-testid="ronda-carteira">{carteiraTexto}</p>}
+          </section>
+
+          <button type="button" className="proximo-evento" data-testid="ronda-proximo-evento" onClick={abrirOQueVem} aria-expanded={vemAberto} aria-controls="ronda-cap-vem">
+            <span>
+              <span className="pe-rotulo">Próximo evento importante:</span>{' '}
+              {agendaCarregando ? '—' : !faixa.agendaDisponivel ? 'agenda indisponível agora' : evento
+                ? <strong>{evento.nome} {formatCountdown(evento.ms - agoraMs)}{evento.aConfirmar ? ' (data a confirmar)' : ''}</strong>
+                : 'nenhum à vista'}
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+
+          {!dados.ativosCarregando && !dados.ativosErro && (ativos.length > 0) && (
+            <section aria-labelledby="ronda-t-outras" className="secao">
+              <div className="secao-cabeca">
+                <h2 id="ronda-t-outras" className="secao-titulo">Outras moedas vigiadas <span className="numero">({contagemOutras})</span></h2>
+              </div>
+              {linhasOutras.length === 0 ? (
+                <p className="vazio">{linhas.length === 0 ? 'Nenhuma moeda encontrada com esses filtros.' : 'Todas as moedas vigiadas têm operação aberta.'}</p>
+              ) : (
+                <TabelaOutras
+                  rotulo="Outras moedas vigiadas"
+                  linhas={linhasOutras}
+                  agoraMs={agoraMs}
+                  lente={lente}
+                  atencao={atencao}
+                  pendentes={pendentesLista}
+                  abertas={abertas}
+                  onAlternar={alternar}
+                  variacoes={dados.variacoes}
+                  onTudoSobre={setTudoSobre}
+                  revisar={revisar}
+                  revisando={revisarM.isPending}
+                />
+              )}
+            </section>
           )}
-          {lente === LENTES.COMPLETO && carteiraTexto && <p className="carteira" data-testid="ronda-carteira">{carteiraTexto}</p>}
-        </section>
+
+        </div>
 
         <div className="capitulos">
           <Capitulo
@@ -455,7 +488,7 @@ export default function DashboardNovo() {
             </Parte>
           </Capitulo>
 
-          <Capitulo titulo="O que vem" resumo={agendaCarregando ? 'Carregando a agenda…' : resumoDaAgenda(eventos, agoraMs)}>
+          <Capitulo id="ronda-cap-vem" aberto={vemAberto} onMudar={setVemAberto} titulo="O que vem" resumo={agendaCarregando ? 'Carregando a agenda…' : resumoDaAgenda(eventos, agoraMs)}>
             <Parte titulo="Agenda dos EUA e últimas divulgações" legado>
               <MarketContextBand />
             </Parte>

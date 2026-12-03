@@ -12,16 +12,24 @@ import { Desfecho } from './Marcas';
  * Um CAPÍTULO da parte de baixo da tela (sem número): o título e um RESUMO DE UMA LINHA, ao vivo, ficam sempre visíveis; o conteúdo só é montado
  * na primeira abertura (não busca dados à toa) e depois continua montado, só escondido — assim componentes com estado próprio (seleções, gráficos)
  * não perdem o que o usuário escolheu ao fechar e reabrir. O conteúdo antigo (cores fixas para fundo escuro) vai dentro da "ilha" `.ronda-legado`.
+ *
+ * @param {{ titulo: any, resumo: any, children: any, padraoAberto?: boolean, aberto?: boolean, onMudar?: (aberto: boolean) => void, id?: string }} props
  */
-export function Capitulo({ titulo, resumo, children, padraoAberto = false }) {
-  const [aberto, setAberto] = useState(padraoAberto);
+export function Capitulo({ titulo, resumo, children, padraoAberto = false, aberto: abertoFora, onMudar, id }) {
+  const [dentro, setDentro] = useState(padraoAberto);
+  const controlado = abertoFora !== undefined; // a linha "Próximo evento importante" abre "O que vem" de fora
+  const aberto = controlado ? abertoFora : dentro;
   const jaAbriu = useRef(padraoAberto);
   if (aberto) jaAbriu.current = true;
   const idCorpo = useId();
+  const alternar = () => {
+    if (!controlado) setDentro(!aberto);
+    onMudar?.(!aberto);
+  };
   return (
-    <section className="capitulo" aria-label={titulo} data-aberto={aberto ? 'sim' : 'nao'}>
+    <section className="capitulo" id={id} aria-label={titulo} data-aberto={aberto ? 'sim' : 'nao'}>
       <h2 className="capitulo-titulo">
-        <button type="button" className="capitulo-botao" aria-expanded={aberto} aria-controls={idCorpo} onClick={() => setAberto((v) => !v)}>
+        <button type="button" className="capitulo-botao" aria-expanded={aberto} aria-controls={idCorpo} onClick={alternar}>
           <span className="capitulo-textos">
             <span className="capitulo-nome">{titulo}</span>
             <span className="capitulo-resumo">{resumo}</span>
@@ -46,7 +54,7 @@ export function Parte({ titulo, children, legado = false }) {
   );
 }
 
-/** As operações encerradas nas últimas 24 h (as mesmas marcas ✓/✕ do eixo, aqui em lista, com o desfecho por extenso). */
+/** As operações encerradas nas últimas 24 h (✓/✕ e o desfecho por extenso). */
 export function ListaEncerradas({ encerradas, agoraMs, carregando, indisponivel }) {
   if (indisponivel) return <p className="vazio">Não foi possível carregar as operações agora.</p>;
   if (carregando) return <p className="vazio">—</p>;

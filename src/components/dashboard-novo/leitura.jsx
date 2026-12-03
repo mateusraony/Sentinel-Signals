@@ -1,12 +1,12 @@
 /**
- * Lógica pura da Ronda v3 ("o instrumento"): sem React, sem rede, sem banco. Só LÊ dados que o Dashboard já carrega e os transforma
+ * Lógica pura da Ronda v4 (tabela de operações): sem React, sem rede, sem banco. Só LÊ dados que o Dashboard já carrega e os transforma
  * em texto e em posições. Nada aqui muda operação, stop, alvo ou nota: o motor nunca importa este arquivo.
  *
  * (É `.jsx` e não `.js` de propósito: um `.js` que importa `priceProximity` muda a ordem em que o tsc lê os arquivos e a catraca
  * de tipos acusa erro antigo como novo. Ver `scripts/typecheck-ratchet.mjs`.)
  */
 import { SIGNAL_PHASE } from '@/lib/signalStatus';
-import { usablePrice, stopPosture } from '@/lib/priceProximity';
+import { stopPosture } from '@/lib/priceProximity';
 import { isClosedOp, getClosedAt, classifyOutcome } from '@/lib/tradeMetrics';
 import {
   curto, fmtPctComSinal, fmtPct, fmtPreco, resultadoEmAberto, distanciaAoStop, haQuanto,
@@ -50,87 +50,6 @@ export const VOCAB = Object.freeze({
 
 /** Preço em dólar no formato único da tela: "US$ 3.288,00" (mesma função do resto da tela; ver `fmtPreco`). */
 export const fmtUsd = fmtPreco;
-
-/* ───────────────────────────── a régua comum do "Fio" (múltiplos de R) ───────────────────────────── */
-
-/**
- * Onde um preço está em MÚLTIPLOS DE R (1 R = a distância da entrada ao stop inicial). A compra ganha para cima e a venda para baixo,
- * mas aqui o GANHO é sempre positivo: assim compra e venda crescem para o MESMO lado do desenho.
- * `null` sem entrada, stop inicial ou preço válidos.
- */
-export function rMultiplo(op, preco) {
-  const p = usablePrice(preco);
-  const entrada = usablePrice(op?.entry_price);
-  const inicial = usablePrice(op?.initial_stop);
-  if (p === null || entrada === null || inicial === null) return null;
-  const risco = Math.abs(entrada - inicial);
-  if (risco === 0) return null;
-  return (op.side === 'SELL' ? entrada - p : p - entrada) / risco;
-}
-
-const R_PADRAO = Object.freeze({ min: -1.5, max: 3.25 });
-
-/**
- * A régua COMUM a todas as moedas: o mesmo intervalo de R para todas, para o tamanho do ganho ou da perda poder ser comparado a olho.
- * Começa em [−1,5 R ; +3,25 R] e só cresce, em passos de 0,25, se alguma operação tiver alvo, stop ou preço fora disso.
- * @returns {{ min: number, max: number }}
- */
-export function escalaR(itens = []) {
-  /** @type {number} */
-  let min = R_PADRAO.min;
-  /** @type {number} */
-  let max = R_PADRAO.max;
-  for (const { op, preco } of itens) {
-    if (!op) continue;
-    for (const p of [op.current_stop, op.initial_stop, op.tp1, op.tp2, preco]) {
-      const r = rMultiplo(op, p);
-      if (r === null) continue;
-      if (r < min) min = r;
-      if (r > max) max = r;
-    }
-  }
-  return { min: Math.floor(min * 4) / 4, max: Math.ceil(max * 4) / 4 };
-}
-
-/** Posição (0 a 100) de um valor em R dentro da régua; preso às pontas quando sai dela. */
-export function posicaoNoFio(r, escala) {
-  if (!ehNumero(r)) return null;
-  const pct = ((r - escala.min) / (escala.max - escala.min)) * 100;
-  return Math.min(100, Math.max(0, pct));
-}
-
-/**
- * Tudo que o Fio desenha para UMA operação aberta: a entrada (zero), a proteção atual, a 1ª e a 2ª metas e o preço de agora, todos em
- * posição (0 a 100) da régua comum. Nível ausente = `null` (a tela não desenha nada no lugar: nunca inventa).
- */
-export function fioDaOperacao(op, preco, escala) {
-  const atual = rMultiplo(op, preco);
-  const stopR = rMultiplo(op, op?.current_stop);
-  const tp1R = rMultiplo(op, op?.tp1);
-  const tp2R = rMultiplo(op, op?.tp2);
-  const pos = (r) => posicaoNoFio(r, escala);
-  return {
-    entradaPct: pos(0),
-    atualPct: pos(atual),
-    stopPct: pos(stopR),
-    tp1Pct: pos(tp1R),
-    tp2Pct: pos(tp2R),
-    atualR: atual, stopR, tp1R, tp2R,
-    ganhando: atual !== null && atual > 0,
-    perdendo: atual !== null && atual < 0,
-    tp1Feito: op?.tp1_hit === true,
-    tp2Feito: op?.tp2_hit === true,
-    postura: stopPosture(op),
-    semPreco: atual === null,
-  };
-}
-
-/** Posição de um R nos rótulos do cabeçalho da régua: [{ r, pct }] só para os inteiros dentro da escala. */
-export function marcasDaReguaR(escala) {
-  const out = [];
-  for (let r = Math.ceil(escala.min); r <= Math.floor(escala.max); r += 1) out.push({ r, pct: posicaoNoFio(r, escala) });
-  return out;
-}
 
 /* ───────────────────────────── o veredito: UMA frase e UM número ───────────────────────────── */
 
@@ -268,7 +187,7 @@ export function avisoTemLembrete(aviso, pendentes = []) {
 /* ───────────────────────────── "desde a sua última visita" (a ÚNICA invenção além da apresentação) ───────────────────────────── */
 
 /*
- * ATENÇÃO, para quem for remover: tudo que é "desde a sua última visita" vive neste bloco, em `FaixaDeAusencia` (`Instrumento.jsx`),
+ * ATENÇÃO, para quem for remover: tudo que é "desde a sua última visita" vive neste bloco, na frase de `DashboardNovo.jsx` (`ausencia-frase`),
  * em `useUltimaVisita` (`useLente.jsx`) e na chave `sentinel-ronda-ultima-visita` do localStorage. Usa SÓ dados que já existem
  * (avisos, operações) e o relógio do navegador; não grava nada no banco. Apagar este bloco e as 3 referências remove o recurso inteiro.
  */
@@ -398,3 +317,21 @@ export function distanciaAteOStop(op, preco) {
   const d = distanciaAoStop(op, preco);
   return d ? fmtPct(d.pctDoPreco, 1) : null;
 }
+
+/**
+ * O próximo evento importante que ainda NÃO aconteceu (o mais cedo entre os desta janela de 24 h e o primeiro de fora dela), para a linha
+ * "Próximo evento importante: Inflação dos EUA (CPI) em 2d 6h". `null` sem agenda ou sem evento futuro.
+ * @param {{ eventos?: any[], proximoFora?: any }} faixa saída de `montarFaixa`
+ * @returns {null | { kind: string, nome: string, ms: number, aConfirmar: boolean }}
+ */
+export function proximoEvento(faixa, agoraMs) {
+  const candidatos = [
+    ...(faixa?.eventos ?? []).filter((e) => !e.passado && ehNumero(e.ms) && e.ms > agoraMs),
+    ...(faixa?.proximoFora && ehNumero(faixa.proximoFora.ms) ? [faixa.proximoFora] : []),
+  ].sort((a, b) => a.ms - b.ms);
+  const e = candidatos[0];
+  return e ? { kind: e.kind, nome: nomeDoEvento(e.kind), ms: e.ms, aConfirmar: e.aConfirmar === true } : null;
+}
+
+/** Lista de colunas da tabela, por lente (a MESMA tela: o Completo só acrescenta colunas à direita). */
+export const COLUNAS_EXTRA = Object.freeze(['Entrada', 'Preço', 'Até o stop', 'Em R', 'TP2', 'Nota', 'Melhor ponto', 'Pior ponto', '24 h', 'Tendência', 'Funding']);

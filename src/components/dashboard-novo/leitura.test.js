@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-  LENTES, VOCAB, lenteValida, fmtUsd, rMultiplo, escalaR, posicaoNoFio, fioDaOperacao, marcasDaReguaR, veredito, resumoDasOperacoes,
+  LENTES, VOCAB, lenteValida, fmtUsd, veredito, resumoDasOperacoes,
   atencaoPorMoeda, lembretesPendentes, avisoTemLembrete, resumoDesdeUltimaVisita, podeGravarVisita, AUSENCIA_MINIMA_MS,
-  resultadoEmPalavras, notaDaProtecao, resumoDoCapituloAconteceu, textoSemOperacao, melhorEPior, nomeDoEvento, distanciaAteOStop, JANELA_SEM_AVISO_MS,
+  resultadoEmPalavras, notaDaProtecao, resumoDoCapituloAconteceu, textoSemOperacao, melhorEPior, nomeDoEvento, distanciaAteOStop, JANELA_SEM_AVISO_MS, proximoEvento,
 } from './leitura';
 import { opsSemLinha, cotacaoVigente, itensDeAtencao, montarFaixa } from './ronda';
 
@@ -57,74 +57,6 @@ describe('fmtUsd: um formato só (US$ 3.288,00)', () => {
   });
   it('sem preço válido: "—", nunca "US$ NaN"', () => {
     for (const v of [null, undefined, 0, -1, 'abc', NaN]) expect(fmtUsd(v)).toBe('—');
-  });
-});
-
-describe('rMultiplo e a régua comum do Fio', () => {
-  it('compra: R positivo para cima; venda: o GANHO também é positivo (para o mesmo lado do desenho)', () => {
-    expect(rMultiplo(opBuy(), 107.5)).toBeCloseTo(1.5, 6);
-    expect(rMultiplo(opBuy(), 95)).toBeCloseTo(-1, 6);
-    expect(rMultiplo(opSell(), 92.5)).toBeCloseTo(1.5, 6);
-    expect(rMultiplo(opSell(), 105)).toBeCloseTo(-1, 6);
-  });
-
-  it('sem preço, entrada ou stop inicial válidos: nulo (nunca inventa)', () => {
-    expect(rMultiplo(opBuy(), null)).toBeNull();
-    expect(rMultiplo(opBuy({ entry_price: null }), 100)).toBeNull();
-    expect(rMultiplo(opBuy({ initial_stop: 100 }), 103)).toBeNull();
-  });
-
-  it('a régua começa em [−1,5 R ; +3,25 R] e só cresce quando algum nível sai disso, em passos de 0,25', () => {
-    expect(escalaR([])).toEqual({ min: -1.5, max: 3.25 });
-    expect(escalaR([{ op: opBuy(), preco: 103 }])).toEqual({ min: -1.5, max: 3.25 });
-    // TP2 em +6 R e preço em −2,3 R: a régua abre para caber os dois
-    const larga = escalaR([{ op: opBuy({ tp2: 130 }), preco: 88.5 }]);
-    expect(larga.max).toBe(6);
-    expect(larga.min).toBe(-2.5);
-    expect(Math.abs(larga.min % 0.25)).toBe(0);
-  });
-
-  it('posição na régua: mesmo R = mesma posição em QUALQUER moeda (é a régua comum), preso entre 0 e 100', () => {
-    const escala = escalaR([]);
-    const a = fioDaOperacao(opBuy(), 107.5, escala);
-    const b = fioDaOperacao(opSell({ entry_price: 2000, initial_stop: 2100, current_stop: 2100, tp1: 1850, tp2: 1700 }), 1850, escala);
-    expect(a.atualPct).toBeCloseTo(b.atualPct, 6);
-    expect(a.entradaPct).toBeCloseTo(b.entradaPct, 6);
-    expect(posicaoNoFio(99, escala)).toBe(100);
-    expect(posicaoNoFio(-99, escala)).toBe(0);
-    expect(posicaoNoFio(null, escala)).toBeNull();
-  });
-
-  it('o Fio de uma operação: entrada (zero), proteção, 1ª e 2ª metas e o preço agora, na ordem certa', () => {
-    const escala = escalaR([]);
-    const f = fioDaOperacao(opBuy(), 103, escala);
-    expect(f.stopPct).toBeLessThan(f.entradaPct);
-    expect(f.entradaPct).toBeLessThan(f.atualPct);
-    expect(f.atualPct).toBeLessThan(f.tp1Pct);
-    expect(f.tp1Pct).toBeLessThan(f.tp2Pct);
-    expect(f.ganhando).toBe(true);
-    expect(f.perdendo).toBe(false);
-    expect(f.postura).toBe('risk');
-  });
-
-  it('sem cotação vigente: o preço não é desenhado, mas os níveis continuam; nível ausente vira nulo', () => {
-    const escala = escalaR([]);
-    const f = fioDaOperacao(opBuy({ tp2: null }), null, escala);
-    expect(f.atualPct).toBeNull();
-    expect(f.semPreco).toBe(true);
-    expect(f.tp2Pct).toBeNull();
-    expect(f.tp1Pct).not.toBeNull();
-  });
-
-  it('1ª meta já realizada e proteção que trava lucro aparecem no Fio', () => {
-    const f = fioDaOperacao(opBuy({ tp1_hit: true, current_stop: 103 }), 110, escalaR([]));
-    expect(f.tp1Feito).toBe(true);
-    expect(f.postura).toBe('locked');
-    expect(f.stopR).toBeGreaterThan(0);
-  });
-
-  it('marcas da régua em R: só os inteiros dentro da escala', () => {
-    expect(marcasDaReguaR({ min: -1.5, max: 3.25 }).map((m) => m.r)).toEqual([-1, 0, 1, 2, 3]);
   });
 });
 
@@ -375,5 +307,24 @@ describe('v3.1: moeda sem operação, melhor/pior ponto, evento por extenso, dis
   it('a distância até o stop, em % do preço, com vírgula; sem cotação, nulo', () => {
     expect(distanciaAteOStop(opBuy(), 100)).toBe('5,0%');
     expect(distanciaAteOStop(opBuy(), null)).toBeNull();
+  });
+});
+
+describe('v4: próximo evento importante (uma linha)', () => {
+  it('pega o mais cedo que ainda não aconteceu, entre os da janela de 24 h e o primeiro de fora dela, com o nome por extenso', () => {
+    const faixa = {
+      eventos: [{ kind: 'NFP', ms: AGORA - 2 * H, passado: true }, { kind: 'FOMC', ms: AGORA + 10 * H, passado: false, aConfirmar: true }],
+      proximoFora: { kind: 'CPI', ms: AGORA + 40 * H },
+    };
+    const e = proximoEvento(faixa, AGORA);
+    expect(e.kind).toBe('FOMC');
+    expect(e.nome).toMatch(/FOMC|Fed/);
+    expect(e.aConfirmar).toBe(true);
+    expect(proximoEvento({ eventos: [], proximoFora: faixa.proximoFora }, AGORA)).toMatchObject({ kind: 'CPI', nome: 'Inflação dos EUA (CPI)', ms: AGORA + 40 * H });
+  });
+  it('sem agenda ou só com eventos que já passaram: nulo (a tela diz "nenhum à vista")', () => {
+    expect(proximoEvento({ eventos: [], proximoFora: null }, AGORA)).toBeNull();
+    expect(proximoEvento({ eventos: [{ kind: 'NFP', ms: AGORA - H, passado: true }], proximoFora: null }, AGORA)).toBeNull();
+    expect(proximoEvento(null, AGORA)).toBeNull();
   });
 });

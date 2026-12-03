@@ -150,30 +150,6 @@ export function posicaoNaFaixa(ms, agoraMs, janela = JANELA) {
   return { pct: bruto, dentro: true, lado: null };
 }
 
-const DIA_FMT = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit' });
-/** "ter 01/12" (dia da semana e data em Brasília). */
-export function diaCurto(ms) {
-  const p = Object.fromEntries(DIA_FMT.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-  return `${String(p.weekday).replace('.', '')} ${p.day}/${p.month}`;
-}
-
-/** Marcas do eixo: uma a cada 6 h (horário de Brasília). `dia: true` quando é a virada do dia (00h). */
-export function marcasDeHora(agoraMs, janela = JANELA, passoH = 6) {
-  const inicio = agoraMs - janela.antesH * HORA_MS;
-  const fim = agoraMs + janela.depoisH * HORA_MS;
-  // primeiro múltiplo de `passoH` (em hora de Brasília) depois do início
-  const emBrt = inicio + BRT_OFFSET_MS;
-  const passoMs = passoH * HORA_MS;
-  let t = Math.ceil(emBrt / passoMs) * passoMs - BRT_OFFSET_MS;
-  const marcas = [];
-  while (t <= fim) {
-    const h = horaBrt(t);
-    marcas.push({ ms: t, pct: posicaoNaFaixa(t, agoraMs, janela).pct, rotulo: `${String(h).padStart(2, '0')}h`, dia: h === 0, diaTexto: h === 0 ? diaCurto(t) : null });
-    t += passoMs;
-  }
-  return marcas;
-}
-
 /**
  * Distribui itens com rótulo em "linhas" para os rótulos não se sobreporem (guloso, da esquerda para a direita).
  * `larguraPct` = quanto do eixo o item ocupa (marca + rótulo). Devolve os mesmos itens com `linha` (0, 1, 2…).
@@ -186,22 +162,6 @@ export function distribuirEmLinhas(itens, larguraPct, maxLinhas = 4) {
     let linha = fimPorLinha.findIndex((fim) => item.pct >= fim);
     if (linha === -1) linha = fimPorLinha.length < maxLinhas ? fimPorLinha.length : fimPorLinha.indexOf(Math.min(...fimPorLinha));
     fimPorLinha[linha] = item.pct + largura;
-    return { ...item, linha };
-  });
-}
-
-/**
- * Empilha intervalos (barras de operação) em linhas, reaproveitando a linha de cima quando não há sobreposição.
- * `ini`/`fim` na mesma unidade (px). Guloso, do que começa primeiro para o que começa depois; `folga` é o respiro mínimo entre dois itens na mesma linha.
- * Devolve os mesmos itens com `linha` (0, 1, 2…).
- */
-export function empilharIntervalos(itens, folga = 6) {
-  const ordenados = [...itens].sort((a, b) => a.ini - b.ini || a.fim - b.fim);
-  const fimPorLinha = [];
-  return ordenados.map((item) => {
-    let linha = fimPorLinha.findIndex((fim) => item.ini >= fim + folga);
-    if (linha === -1) { linha = fimPorLinha.length; fimPorLinha.push(0); }
-    fimPorLinha[linha] = item.fim;
     return { ...item, linha };
   });
 }

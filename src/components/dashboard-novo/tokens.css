@@ -54,6 +54,9 @@
   --r-raio-superficie: 14px;
 }
 
+/* No Simples nenhum texto fica abaixo de 14 px (o Completo, mais denso, mantém 13 px). */
+.ronda[data-lente='simples'] { --r-t-mini: 0.875rem; }
+
 /* ───────────────────────────── GRAFITE (padrão): cinza médio-escuro, sem preto e sem branco puro ───────────────────────────── */
 .ronda,
 .ronda[data-tema='grafite'] {

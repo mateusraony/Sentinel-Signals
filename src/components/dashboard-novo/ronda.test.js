@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
-  posicaoNaFaixa, marcasDeHora, distribuirEmLinhas, montarFaixa, construirLinhas, ordenarPorUrgencia, ordenarLinhas,
+  posicaoNaFaixa, distribuirEmLinhas, montarFaixa, construirLinhas, ordenarPorUrgencia, ordenarLinhas,
   filtrarLinhas, resumoNumerico, textoDoResumo, operacaoPertoDoStop, distanciaAoStop, resultadoEmAberto, fraseDaMoeda,
   cotacaoVigente, opsSemLinha, COTACAO_VELHA_MS,
-  empilharIntervalos, desfechoDaOperacao, itensDeAtencao, linhasDosNumeros, riscoDaCarteira, textoRiscoDaCarteira,
+  desfechoDaOperacao, itensDeAtencao, linhasDosNumeros, riscoDaCarteira, textoRiscoDaCarteira,
   colunasDaOperacao, tresFrasesDaOperacao, duracaoCurta, linhasDeOpsSemMoeda,
   URGENCIA, JANELA, LIMIAR_PERTO_DO_STOP, fmtPct, fmtPctComSinal, fmtR, haQuanto, duracao, resumoDaFaixa, resumoDaAgenda, resumoDoDesempenho,
 } from './ronda';
@@ -36,17 +36,6 @@ describe('posicaoNaFaixa', () => {
   });
   it('respeita uma janela diferente', () => {
     expect(posicaoNaFaixa(AGORA + 6 * H, AGORA, { antesH: 6, depoisH: 6 }).pct).toBeCloseTo(100);
-  });
-});
-
-describe('marcasDeHora', () => {
-  it('gera marcas de 6 em 6 h no horário de Brasília e acha a virada do dia', () => {
-    const marcas = marcasDeHora(AGORA);
-    expect(marcas.map((m) => m.rotulo)).toEqual(['18h', '00h', '06h', '12h', '18h', '00h', '06h', '12h']);
-    expect(marcas.filter((m) => m.dia).length).toBe(2);
-    expect(marcas[0].diaTexto).toBeNull();
-    expect(marcas[1].diaTexto).toMatch(/30\/11/);
-    expect(marcas.every((m) => m.pct >= 0 && m.pct <= 100)).toBe(true);
   });
 });
 
@@ -454,17 +443,7 @@ describe('colunasDaOperacao e as 3 frases da linha aberta', () => {
   });
 });
 
-describe('empilharIntervalos e desfechoDaOperacao', () => {
-  it('reaproveita a linha quando não há sobreposição e abre outra quando há', () => {
-    const r = empilharIntervalos([{ id: 'a', ini: 0, fim: 100 }, { id: 'b', ini: 50, fim: 120 }, { id: 'c', ini: 130, fim: 200 }], 8);
-    expect(r.find((i) => i.id === 'a').linha).toBe(0);
-    expect(r.find((i) => i.id === 'b').linha).toBe(1);
-    expect(r.find((i) => i.id === 'c').linha).toBe(0);
-  });
-  it('respeita a folga entre dois itens da mesma linha', () => {
-    const r = empilharIntervalos([{ id: 'a', ini: 0, fim: 100 }, { id: 'b', ini: 104, fim: 150 }], 8);
-    expect(r.find((i) => i.id === 'b').linha).toBe(1);
-  });
+describe('desfechoDaOperacao', () => {
   it('desfecho em palavras: stop, alvo, invalidada, à mão e pelo motor', () => {
     expect(desfechoDaOperacao({ status: 'STOP_HIT' })).toEqual({ chave: 'stop', texto: 'stop' });
     expect(desfechoDaOperacao({ status: 'STOP_HIT', tp1_hit: true }).texto).toBe('stop (depois do alvo 1)');
