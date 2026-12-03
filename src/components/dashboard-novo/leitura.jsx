@@ -319,6 +319,20 @@ export function distanciaAteOStop(op, preco) {
 }
 
 /**
+ * O relógio do CABEÇALHO: quando a TELA leu o banco pela última vez ("Tela atualizada às 14:00"; de outro dia: "Tela atualizada 11/11 às 23:10").
+ * É diferente do "Último scan do sistema há N min" (linha do veredito), que é quando o robô leu os preços. Sem leitura ainda: "Aguardando dados".
+ * @param {number|null|undefined} ts @param {number} agoraMs @param {string} [timeZone]
+ */
+export function textoTelaAtualizada(ts, agoraMs, timeZone) {
+  if (!Number.isFinite(ts) || /** @type {number} */ (ts) <= 0) return 'Aguardando dados';
+  const d = new Date(/** @type {number} */ (ts));
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone });
+  const dia = (/** @type {Date} */ x) => x.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone });
+  if (dia(d) === dia(new Date(agoraMs))) return `Tela atualizada às ${hora}`;
+  return `Tela atualizada ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone })} às ${hora}`;
+}
+
+/**
  * O próximo evento importante que ainda NÃO aconteceu (o mais cedo entre os desta janela de 24 h e o primeiro de fora dela), para a linha
  * "Próximo evento importante: Inflação dos EUA (CPI) em 2d 6h". `null` sem agenda ou sem evento futuro.
  * @param {{ eventos?: any[], proximoFora?: any }} faixa saída de `montarFaixa`

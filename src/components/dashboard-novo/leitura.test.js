@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   LENTES, VOCAB, lenteValida, fmtUsd, veredito, resumoDasOperacoes,
   atencaoPorMoeda, lembretesPendentes, avisoTemLembrete, resumoDesdeUltimaVisita, podeGravarVisita, AUSENCIA_MINIMA_MS,
-  resultadoEmPalavras, notaDaProtecao, resumoDoCapituloAconteceu, textoSemOperacao, melhorEPior, nomeDoEvento, distanciaAteOStop, JANELA_SEM_AVISO_MS, proximoEvento,
+  resultadoEmPalavras, notaDaProtecao, resumoDoCapituloAconteceu, textoSemOperacao, melhorEPior, nomeDoEvento, distanciaAteOStop, JANELA_SEM_AVISO_MS, proximoEvento, textoTelaAtualizada,
 } from './leitura';
 import { opsSemLinha, cotacaoVigente, itensDeAtencao, montarFaixa } from './ronda';
 
@@ -326,5 +326,19 @@ describe('v4: próximo evento importante (uma linha)', () => {
     expect(proximoEvento({ eventos: [], proximoFora: null }, AGORA)).toBeNull();
     expect(proximoEvento({ eventos: [{ kind: 'NFP', ms: AGORA - H, passado: true }], proximoFora: null }, AGORA)).toBeNull();
     expect(proximoEvento(null, AGORA)).toBeNull();
+  });
+});
+
+describe('textoTelaAtualizada (o relógio do cabeçalho)', () => {
+  const t = (iso) => Date.parse(iso);
+  it('hoje: "Tela atualizada às HH:MM" (sem segundos)', () => {
+    expect(textoTelaAtualizada(t('2026-12-03T14:00:03Z'), t('2026-12-03T18:00:00Z'), 'UTC')).toBe('Tela atualizada às 14:00');
+  });
+  it('outro dia: mostra o dia para não parecer de hoje', () => {
+    expect(textoTelaAtualizada(t('2026-12-02T23:10:05Z'), t('2026-12-03T18:00:00Z'), 'UTC')).toBe('Tela atualizada 02/12 às 23:10');
+  });
+  it('sem leitura ainda: "Aguardando dados"', () => {
+    expect(textoTelaAtualizada(null, Date.now())).toBe('Aguardando dados');
+    expect(textoTelaAtualizada(0, Date.now())).toBe('Aguardando dados');
   });
 });

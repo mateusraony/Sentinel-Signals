@@ -35,14 +35,13 @@ export function LenteSwitch({ lente, onDefinir }) {
   );
 }
 
-/** O botão "Sinais para conferir (N)": o único botão de peso médio do cabeçalho; abre a gaveta de lembretes. Sem contagem enquanto carrega ou quando a carga falhou ("—"). */
+/** O botão "Lembretes (N)": o único botão de peso médio do cabeçalho; abre a gaveta de lembretes. Sem contagem enquanto carrega ou quando a carga falhou ("—"). */
 export function BotaoConferir({ contagem, onAbrir }) {
   const n = contagem === null ? '—' : contagem;
   return (
-    <button type="button" className="botao botao-conferir" aria-haspopup="dialog" aria-label={`Sinais para conferir (${n})`} title="Só lembrete: nada é obrigatório. O veredito da tela não depende deles." onClick={onAbrir}>
+    <button type="button" className="botao botao-conferir" aria-haspopup="dialog" aria-label={`Lembretes (${n})`} title="Lembretes do sistema: avisos que ainda não viraram operação. Não exigem ação." onClick={onAbrir}>
       <ClipboardCheck size={17} aria-hidden="true" />
-      <span className="rot-longo" aria-hidden="true">Sinais para conferir</span>
-      <span className="rot-curto" aria-hidden="true">Conferir</span>
+      <span aria-hidden="true">Lembretes</span>
       <span aria-hidden="true">({n})</span>
     </button>
   );

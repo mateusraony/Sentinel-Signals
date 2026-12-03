@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, CircleAlert } from 'lucide-react';
 import TokenIcon from '@/components/TokenIcon';
 import { fmtPctComSinal, fmtR, fmtPreco, colunasDaOperacao } from './ronda';
@@ -33,21 +33,43 @@ export function ladoDaMoeda(linha, lente) {
   return 'Sem operação';
 }
 
-/** Diz se a tabela do Completo tem mais colunas escondidas à direita (para o degradê de "role para o lado"). Sem ResizeObserver (testes), fica "não". */
-function useRola(ref, ativo) {
+/**
+ * Colunas do Completo (tabela larga com rolagem interna): largura IGUAL para todas as colunas depois da moeda, e a borda direita SEMPRE entre duas colunas.
+ * `n` = quantas colunas existem depois da moeda. Cabem `k` colunas de pelo menos `COL_MIN` px ao lado de uma moeda de pelo menos `MOEDA_MIN` px; a largura
+ * de cada uma cresce um pouco para ocupar o espaço (`--w-col`) e o que sobrar vai para a moeda (`--w-moeda`). O CSS (`ronda.css`) usa as duas variáveis.
+ * Também diz se há mais colunas escondidas à direita (para o degradê de "role para o lado"). Sem ResizeObserver (testes) ou sem largura, não faz nada.
+ */
+export const MOEDA_MIN = 230;
+export const COL_MIN = 148;
+export function medidasDasColunas(largura, n) {
+  if (!(largura > 0) || !(n > 0)) return null;
+  const k = Math.max(1, Math.min(n, Math.floor((largura - MOEDA_MIN) / COL_MIN)));
+  const col = Math.max(COL_MIN, Math.floor((largura - MOEDA_MIN) / k));
+  return { k, col, moeda: Math.max(MOEDA_MIN, largura - k * col) };
+}
+
+function useRola(ref, ativo, n) {
   const [rola, setRola] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!ativo || !el) return undefined;
+    const medir = () => {
+      const m = medidasDasColunas(el.clientWidth, n);
+      if (m) {
+        el.style.setProperty('--w-col', `${m.col}px`);
+        el.style.setProperty('--w-moeda', `${m.moeda}px`);
+        el.style.setProperty('--n-col', String(n));
+      }
+    };
     const ler = () => setRola(el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
-    ler();
+    const tudo = () => { medir(); ler(); };
+    tudo();
     el.addEventListener('scroll', ler, { passive: true });
     if (typeof ResizeObserver === 'undefined') return () => el.removeEventListener('scroll', ler);
-    const ro = new ResizeObserver(ler);
+    const ro = new ResizeObserver(tudo);
     ro.observe(el);
-    if (el.firstElementChild) ro.observe(el.firstElementChild);
     return () => { el.removeEventListener('scroll', ler); ro.disconnect(); };
-  }, [ref, ativo]);
+  }, [ref, ativo, n]);
   return rola;
 }
 
@@ -63,6 +85,12 @@ export function tendenciaEmPalavras(estados) {
   const partes = ['1h', '4h', '1d'].map(dir);
   return partes.every((p) => p === '—') ? '—' : partes.join(' · ');
 }
+
+/** A ponte entre os dois vocabulários: no Completo o cabeçalho técnico traz a palavra simples ao lado (e a explicação no title). */
+const PONTE = {
+  stop: 'Stop (proteção): o preço em que a operação é encerrada para limitar a perda; depois da 1ª meta, passa a travar lucro.',
+  tp1: 'TP1 (1º alvo): a primeira meta de lucro; ao chegar nela, parte da operação é realizada.',
+};
 
 const DICAS = {
   'Até o stop': 'Distância entre o preço de agora e o stop atual, em % do PREÇO ATUAL (a perda máxima, no texto da linha, é em % da ENTRADA).',
@@ -257,7 +285,7 @@ export function TabelaOperacoes({ linhas, agoraMs, lente, atencao, pendentes, ab
   const v = VOCAB[lente];
   const colunas = completo ? 16 : 5;
   const rolagemRef = useRef(null);
-  const rola = useRola(rolagemRef, completo);
+  const rola = useRola(rolagemRef, completo, 15);
   return (
     <div className="tabela" data-lente={lente} data-tipo="operacoes" data-rola={rola ? 'sim' : 'nao'}>
       <div ref={rolagemRef} className="tabela-rolagem" {...(completo ? { role: 'region', 'aria-label': `${rotulo}: tabela, role para o lado para ver mais colunas`, tabIndex: 0 } : {})}>
@@ -267,8 +295,8 @@ export function TabelaOperacoes({ linhas, agoraMs, lente, atencao, pendentes, ab
             <tr>
               <Cab cls="c-moeda">Moeda</Cab>
               <Cab cls="c-num">{v.resultado}</Cab>
-              <Cab cls="c-num">{v.stop}</Cab>
-              <Cab cls="c-num">{completo ? v.tp1 : 'Alvo'}</Cab>
+              <Cab cls="c-num" dica={completo ? PONTE.stop : undefined}>{completo ? `${v.stop} (proteção)` : v.stop}</Cab>
+              <Cab cls="c-num" dica={completo ? PONTE.tp1 : undefined}>{completo ? `${v.tp1} (1º alvo)` : 'Alvo'}</Cab>
               <Cab cls="c-num">{v.aberta}</Cab>
               {completo && (
                 <>
@@ -308,7 +336,7 @@ export function TabelaOutras({ linhas, agoraMs, lente, atencao, pendentes, abert
   const completo = lente === LENTES.COMPLETO;
   const colunas = completo ? 5 : 2;
   const rolagemRef = useRef(null);
-  const rola = useRola(rolagemRef, completo);
+  const rola = useRola(rolagemRef, completo, 4);
   return (
     <div className="tabela" data-lente={lente} data-tipo="outras" data-rola={rola ? 'sim' : 'nao'}>
       <div ref={rolagemRef} className="tabela-rolagem" {...(completo ? { role: 'region', 'aria-label': `${rotulo}: tabela`, tabIndex: 0 } : {})}>

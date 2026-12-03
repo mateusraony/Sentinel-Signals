@@ -118,7 +118,7 @@ describe.each([['simples'], ['completo']])('Ronda — a tela inteira nas duas le
     if (lente === 'simples') {
       expect(cab).toEqual(['Moeda', 'Resultado', 'Proteção', 'Alvo', 'Aberta há']);
     } else {
-      expect(cab.slice(0, 5)).toEqual(['Moeda', 'Resultado', 'Stop', 'TP1', 'Aberta há']);
+      expect(cab.slice(0, 5)).toEqual(['Moeda', 'Resultado', 'Stop (proteção)', 'TP1 (1º alvo)', 'Aberta há']);
       expect(cab.slice(5)).toEqual(['Entrada', 'Preço', 'Até o stop', 'Em R', 'TP2', 'Nota', 'Melhor ponto', 'Pior ponto', '24 h', 'Tendência 1H · 4H · 1D', 'Funding']);
       expect(document.querySelector('.tabela[data-tipo="operacoes"] .tabela-rolagem').getAttribute('role')).toBe('region'); // rolagem horizontal interna, com nome
     }
@@ -219,29 +219,29 @@ describe('Ronda — conteúdo (v4: duas tabelas, uma linha de evento, três cap�
     } finally { Storage.prototype.getItem = original; }
   });
 
-  it('a contagem nunca mostra "0" enquanto carrega: "Operações abertas (—)", "Outras moedas" ainda não existe, "Sinais para conferir (—)" e o veredito não afirma nada', async () => {
+  it('a contagem nunca mostra "0" enquanto carrega: "Operações abertas (—)", "Outras moedas" ainda não existe, "Lembretes (—)" e o veredito não afirma nada', async () => {
     estado.populated = true;
     const { getByRole } = await abrirTela();
     // Logo após montar, as consultas ainda não responderam.
     expect(document.body.textContent).toMatch(/Conferindo a ronda/);
     expect(getByRole('heading', { level: 2, name: /Operações abertas/ }).textContent).toMatch(/\(—\)/);
     expect(document.querySelector('#ronda-t-outras')).toBeNull();
-    expect(getByRole('button', { name: /Sinais para conferir/ }).getAttribute('aria-label')).toBe('Sinais para conferir (—)');
+    expect(getByRole('button', { name: /Lembretes/ }).getAttribute('aria-label')).toBe('Lembretes (—)');
     expect(document.querySelector('.veredito-apoio').textContent).toBe('—');
     expect(document.querySelector('[data-testid="ronda-carteira"]')).toBeNull();
     expect(document.querySelector('.capitulo-resumo').textContent).toBe('—');
     expect(document.querySelector('[data-testid="ronda-proximo-evento"]').textContent).toMatch(/Próximo evento importante:\s*—/);
   });
 
-  it('com dados: o botão "Sinais para conferir (N)" abre a gaveta com "Marcar como visto" e "Ignorar"', async () => {
+  it('com dados: o botão "Lembretes (N)" abre a gaveta com "Marcar como visto" e "Ignorar"', async () => {
     estado.populated = true;
     const { findByRole } = await abrirTela();
-    const botao = await findByRole('button', { name: /^Sinais para conferir \(\d+\)$/ });
+    const botao = await findByRole('button', { name: /^Lembretes \(\d+\)$/ });
     fireEvent.click(botao);
     const gaveta = await findByRole('dialog');
     expect(within(gaveta).getAllByRole('button', { name: 'Marcar como visto' }).length).toBeGreaterThan(0);
     expect(within(gaveta).getAllByRole('button', { name: 'Ignorar' }).length).toBeGreaterThan(0);
-    expect(within(gaveta).getByText(/não muda nenhuma operação/)).toBeTruthy();
+    expect(within(gaveta).getByText(/Lembretes do sistema: avisos que ainda não viraram operação\. Não exigem ação\./)).toBeTruthy();
   });
 
   it('a linha abre (aria-expanded, por clique na linha ou no nome) com UM botão de detalhe, "Tudo sobre X", que abre a gaveta do terceiro nível', async () => {
@@ -389,38 +389,39 @@ describe('Ronda — conteúdo (v4: duas tabelas, uma linha de evento, três cap�
     expect(ouviu).toHaveBeenCalledTimes(1);
   });
 
-  it('o "Atualizado às hh:mm:ss" é texto fixo no cabeçalho da tela (não flutua)', async () => {
+  it('o "Tela atualizada às hh:mm" é texto fixo no cabeçalho da tela (não flutua)', async () => {
     estado.populated = true;
     await abrirTela();
     const t = document.querySelector('[data-testid="ronda-atualizado"]');
     expect(t.closest('header')).toBeTruthy();
-    expect(t.textContent).toMatch(/^(Aguardando dados|Atualizado )/);
+    expect(t.textContent).toMatch(/^(Aguardando dados|Tela atualizada )/);
   });
 });
 
 describe('Ronda v4 — topo, linguagem e filtros', () => {
   beforeEach(() => { estado.populated = true; });
 
-  it('o cabeçalho tem hierarquia: sem rótulo "Lente" e sem selo "V"; o seletor tem nome claro; "Sinais para conferir" é o botão de peso médio; Opções é só o ícone', async () => {
+  it('o cabeçalho tem hierarquia: sem rótulo "Lente" e sem selo "V"; o seletor tem nome claro; "Lembretes" é o botão de peso médio; Opções é só o ícone', async () => {
     const { getByRole, findByRole } = await abrirTela();
     const cab = document.querySelector('.cabeca');
     expect(cab.textContent).not.toMatch(/\bLente\b/);
     expect(cab.querySelector('kbd')).toBeNull();
     expect(getByRole('group', { name: /Escolher a lente da tela: Simples .* Completo .* tecla V/ })).toBeTruthy();
-    expect(await findByRole('button', { name: /^Sinais para conferir \(\d+\)$/ })).toBeTruthy();
+    expect(await findByRole('button', { name: /^Lembretes \(\d+\)$/ })).toBeTruthy();
     const opc = getByRole('button', { name: /Opções da tela/ });
     expect(opc.textContent.trim()).toBe('');
     fireEvent.click(opc);
     expect(document.querySelector('.menu-dica').textContent).toMatch(/tecla V/);
   });
 
-  it('a gaveta dos lembretes explica o que são os sinais, em uma frase', async () => {
+  it('a gaveta dos lembretes explica o que são, em uma frase', async () => {
     const { findByRole } = await abrirTela();
-    const gatilho = await findByRole('button', { name: /^Sinais para conferir \(\d+\)$/ });
-    expect(gatilho.getAttribute('title')).toMatch(/Só lembrete: nada é obrigatório/);
+    const gatilho = await findByRole('button', { name: /^Lembretes \(\d+\)$/ });
+    expect(gatilho.getAttribute('title')).toMatch(/Lembretes do sistema: avisos que ainda não viraram operação\. Não exigem ação\./);
     fireEvent.click(gatilho);
     const gaveta = await findByRole('dialog');
-    expect(gaveta.textContent).toMatch(/São sinais que o sistema achou e que ainda não viraram operação\. Só lembrete; nada é obrigatório, e o veredito da tela não depende deles\./);
+    expect(gaveta.textContent).toMatch(/Lembretes do sistema: avisos que ainda não viraram operação\. Não exigem ação\./);
+    expect(document.body.textContent).not.toMatch(/Sinais para conferir/);
   });
 
   it('linguagem: Simples diz "Aposta na alta/queda", o Completo "Compra/Venda"; a linha "Operações simuladas…" + último scan fica sob o veredito, numa frase só', async () => {

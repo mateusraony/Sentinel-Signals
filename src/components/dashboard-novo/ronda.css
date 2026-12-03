@@ -86,7 +86,7 @@
 .ronda .lente-opcao[aria-pressed='true'] { background: var(--r-superficie-alta); color: var(--r-texto); box-shadow: inset 0 0 0 1px var(--r-texto-suave); }
 .ronda .lente-opcao:focus-visible { border-radius: 0; }
 /* ── celular: o título e as opções na 1ª linha; a lente (grande) e o atalho dos lembretes na 2ª — tudo numa grade só ── */
-.ronda .rot-curto { display: none; }
+
 @media (max-width: 719px) {
   .ronda .cabeca { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'titulo menu' 'lente conferir'; gap: 4px 8px; align-items: center; }
   .ronda .cabeca-titulo { grid-area: titulo; }
@@ -95,8 +95,6 @@
   .ronda .lente-opcoes { flex: 1 1 auto; }
   .ronda .lente-opcao { flex: 1 1 0; padding: 0 10px; }
   .ronda .botao-conferir { grid-area: conferir; padding: 0 10px; }
-  .ronda .rot-longo { display: none; }
-  .ronda .rot-curto { display: inline; }
   .ronda .botao-opcoes { grid-area: menu; width: 44px; padding: 0; }
   .ronda .veredito { margin-bottom: 12px; }
   .ronda .veredito-simulado { font-size: 0.875rem; line-height: 1.3; }
@@ -184,7 +182,7 @@
 
 /* mais colunas à direita: um degradê discreto na borda avisa que a tabela rola para o lado */
 .ronda .tabela[data-rola='sim']::after {
-  content: ''; position: absolute; top: 1px; bottom: 1px; right: 1px; width: 36px; pointer-events: none; border-radius: 0 var(--r-raio-superficie) var(--r-raio-superficie) 0;
+  content: ''; position: absolute; top: 1px; bottom: 1px; right: 1px; width: 14px; pointer-events: none; border-radius: 0 var(--r-raio-superficie) var(--r-raio-superficie) 0;
   background: linear-gradient(to right, transparent, var(--r-superficie) 85%); z-index: 4;
 }
 
@@ -192,6 +190,22 @@
 .ronda .tabela th.c-moeda { min-width: 230px; position: sticky; left: 0; z-index: 1; }
 .ronda .tabela thead th.c-moeda { z-index: 3; }
 .ronda .tabela .c-aviso { min-width: 220px; }
+
+/* COMPLETO, tabela larga: colunas de largura IGUAL e fixa. O JS (`useColunas`, Tabela.jsx) escolhe quantas colunas cabem e ajusta `--w-col`/`--w-moeda` para
+ * que a borda direita caia SEMPRE entre duas colunas; a rolagem encaixa (snap) de coluna em coluna. Nenhuma célula aparece cortada pela metade. */
+@container lista (min-width: 720px) {
+  .ronda .tabela[data-lente='completo'] .tabela-rolagem { scroll-snap-type: x mandatory; scroll-padding-left: var(--w-moeda, 230px); }
+  .ronda .tabela[data-lente='completo'] table { table-layout: fixed; width: calc(var(--w-moeda, 230px) + var(--n-col, 15) * var(--w-col, 148px)); min-width: 0; }
+  .ronda .tabela[data-lente='completo'] thead th.c-moeda { width: var(--w-moeda, 230px); min-width: 0; }
+  .ronda .tabela[data-lente='completo'] thead th:not(.c-moeda) { width: var(--w-col, 148px); min-width: 0; white-space: normal; line-height: 1.25; scroll-snap-align: start; }
+  .ronda .tabela[data-lente='completo'] td.c-res, .ronda .tabela[data-lente='completo'] td.c-prot, .ronda .tabela[data-lente='completo'] td.c-alvo,
+  .ronda .tabela[data-lente='completo'] .c-aviso { min-width: 0; }
+  .ronda .tabela[data-lente='completo'] tbody tr.op > *, .ronda .tabela[data-lente='completo'] tbody tr.outra > *, .ronda .tabela[data-lente='completo'] thead th { padding-left: 12px; padding-right: 12px; }
+  .ronda .tabela[data-lente='completo'] .sub, .ronda .tabela[data-lente='completo'] td.c-aviso .v-texto { display: block; white-space: normal; text-wrap: balance; }
+  .ronda .tabela[data-lente='completo'] td.c-extra { white-space: normal; overflow-wrap: anywhere; }
+  .ronda .tabela[data-lente='completo'] .v-grande { font-size: 1.375rem; }
+  .ronda .tabela[data-lente='completo'] .v-medio { font-size: 1rem; }
+}
 .ronda .tabela td.c-aviso .v-texto { font-size: var(--r-t-corpo); color: var(--r-texto); }
 
 .ronda .linha-botao {

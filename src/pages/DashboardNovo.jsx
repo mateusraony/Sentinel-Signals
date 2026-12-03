@@ -12,7 +12,6 @@ import { useLastDbRead } from '@/hooks/useLastDbRead';
 import { useBrowserNotifications } from '@/hooks/useBrowserNotifications';
 import { useMarketContext } from '@/hooks/useMarketContext';
 import { isBandEnabled, formatCountdown } from '@/lib/marketContextBand';
-import { formatLastUpdate } from '@/lib/lastUpdateFormat';
 import { assetDataQuality, summarizeDataHealth, formatAge } from '@/lib/assetDataQuality';
 import { isTelegramConfigured } from '@/lib/telegram';
 import { logError } from '@/lib/logger';
@@ -41,7 +40,7 @@ import {
   resumoDosAvisos, resumoDaAgenda, resumoDoDesempenho, itensDeAtencao, linhasDeOpsSemMoeda, riscoDaCarteira, textoRiscoDaCarteira,
 } from '@/components/dashboard-novo/ronda';
 import {
-  veredito, atencaoPorMoeda, lembretesPendentes, resumoDoCapituloAconteceu, proximoEvento, LENTES,
+  veredito, atencaoPorMoeda, lembretesPendentes, resumoDoCapituloAconteceu, proximoEvento, textoTelaAtualizada, LENTES,
 } from '@/components/dashboard-novo/leitura';
 import { classifyOutcome } from '@/lib/tradeMetrics';
 import { useLente, useUltimaVisita, lerLocal, gravarLocal } from '@/components/dashboard-novo/useLente';
@@ -243,7 +242,7 @@ export default function DashboardNovo() {
   const scanTexto = !incerto && saude.status !== 'empty'
     ? (saude.lastScanAgeMin === null
       ? 'Ainda sem leitura de preços.'
-      : `Último scan ${saude.lastScanAgeMin === 0 ? 'agora' : `há ${formatAge(saude.lastScanAgeMin)}`}${saude.problemCount > 0 ? `, com ${saude.problemCount} ${saude.problemCount === 1 ? 'moeda com problema' : 'moedas com problema'}` : ''}`)
+      : `Último scan do sistema ${saude.lastScanAgeMin === 0 ? 'agora' : `há ${formatAge(saude.lastScanAgeMin)}`}${saude.problemCount > 0 ? `, com ${saude.problemCount} ${saude.problemCount === 1 ? 'moeda com problema' : 'moedas com problema'}` : ''}`)
     : null;
 
   const CAMPO_BUSCA = (
@@ -314,8 +313,8 @@ export default function DashboardNovo() {
         aberta={lembretesAbertos}
         onFechar={() => setLembretesAbertos(false)}
         container={raiz}
-        titulo={`Sinais para conferir (${contagemConferir === null ? '—' : contagemConferir})`}
-        descricao="São sinais que o sistema achou e que ainda não viraram operação. Só lembrete; nada é obrigatório, e o veredito da tela não depende deles. Marcar como visto ou ignorar não muda nenhuma operação."
+        titulo={`Lembretes (${contagemConferir === null ? '—' : contagemConferir})`}
+        descricao="Lembretes do sistema: avisos que ainda não viraram operação. Não exigem ação."
       >
         <ConteudoLembretes
           tarefas={tarefas}
@@ -333,7 +332,7 @@ export default function DashboardNovo() {
         <header className="cabeca">
           <div className="cabeca-titulo">
             <h1 className="h1">Início</h1>
-            <p className="nota atualizado" data-testid="ronda-atualizado" title="Última vez que a tela leu o banco com sucesso.">{formatLastUpdate(ultimaLeitura, agoraMs)}</p>
+            <p className="nota atualizado" data-testid="ronda-atualizado" title="A última vez que esta tela buscou os dados no banco com sucesso.">{textoTelaAtualizada(ultimaLeitura, agoraMs)}</p>
           </div>
           <div className="cabeca-acoes">
             <LenteSwitch lente={lente} onDefinir={definirLente} />

@@ -118,8 +118,8 @@ export function TudoSobre({ linha, agoraMs, lente, variacao, pendentes, revisar,
       </section>
 
       {pendentes.length > 0 && (
-        <section aria-label="Sinais para conferir">
-          <h3 className="detalhe-subtitulo">Sinais para conferir ({pendentes.length})</h3>
+        <section aria-label="Lembretes">
+          <h3 className="detalhe-subtitulo">Lembretes ({pendentes.length})</h3>
           <ul className="lembretes">
             {pendentes.map((t) => <Lembrete key={t.id} tarefa={t} agoraMs={agoraMs} revisar={revisar} revisando={revisando} />)}
           </ul>
@@ -155,7 +155,7 @@ export function TudoSobre({ linha, agoraMs, lente, variacao, pendentes, revisar,
   );
 }
 
-/** A gaveta "Para você conferir (N)": TODOS os lembretes pendentes com "Marcar como visto" e "Ignorar" (botões de texto de 44 px). */
+/** A gaveta "Lembretes (N)": TODOS os lembretes pendentes com "Marcar como visto" e "Ignorar" (botões de texto de 44 px). */
 export function ConteudoLembretes({ tarefas, pendentes, carregando, erro, onTentar, agoraMs, revisar, revisando }) {
   const conferidos = tarefas.length - pendentes.length;
   return (
@@ -163,12 +163,12 @@ export function ConteudoLembretes({ tarefas, pendentes, carregando, erro, onTent
       {erro && (
         <div className="aviso" role="alert" data-tom="atencao">
           <TriangleAlert size={17} aria-hidden="true" />
-          <span>Não foi possível carregar os sinais para conferir agora.</span>
+          <span>Não foi possível carregar os lembretes agora.</span>
           <button type="button" className="botao" onClick={onTentar}>Tentar de novo</button>
         </div>
       )}
       {carregando && <p className="nota" role="status">Carregando…</p>}
-      {!erro && !carregando && pendentes.length === 0 && <p className="vazio-curto"><CircleCheck size={16} aria-hidden="true" /> Nada para conferir agora.</p>}
+      {!erro && !carregando && pendentes.length === 0 && <p className="vazio-curto"><CircleCheck size={16} aria-hidden="true" /> Nenhum lembrete agora.</p>}
       <ul className="lembretes">
         {pendentes.map((t) => <Lembrete key={t.id} tarefa={t} agoraMs={agoraMs} revisar={revisar} revisando={revisando} />)}
       </ul>

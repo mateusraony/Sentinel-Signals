@@ -6,7 +6,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, render, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { TabelaOperacoes, TabelaOutras, ladoDaMoeda, tendenciaEmPalavras } from './Tabela';
+import { TabelaOperacoes, TabelaOutras, ladoDaMoeda, tendenciaEmPalavras, medidasDasColunas, MOEDA_MIN, COL_MIN } from './Tabela';
 import { construirLinhas, ordenarPorUrgencia } from './ronda';
 import { atencaoPorMoeda } from './leitura';
 
@@ -102,7 +102,7 @@ describe('TabelaOperacoes', () => {
     const [btc] = montar({ estados: [{ asset_id: 'a1', timeframe: '1h', rf_direction: 1 }, { asset_id: 'a1', timeframe: '4h', rf_direction: 1 }, { asset_id: 'a1', timeframe: '1d', rf_direction: -1 }] });
     const { container, findByText } = envolver(<TabelaOperacoes {...props([btc], 'completo', { variacoes: { BTCUSDT: { available: true, pct: 1.5, tone: 'up' } } })} />);
     const cab = [...container.querySelectorAll('thead th')].map((t) => t.textContent);
-    expect(cab.slice(0, 5)).toEqual(['Moeda', 'Resultado', 'Stop', 'TP1', 'Aberta há']);
+    expect(cab.slice(0, 5)).toEqual(['Moeda', 'Resultado', 'Stop (proteção)', 'TP1 (1º alvo)', 'Aberta há']);
     expect(cab).toHaveLength(16);
     const extra = (rot) => container.querySelector(`tr.op td[data-rotulo="${rot}"]`).textContent;
     expect(extra('Entrada')).toBe('US$ 100,00');
@@ -171,5 +171,25 @@ describe('TabelaOutras', () => {
     const velho = montar({ sinais: [sinal({ created_date: new Date(AGORA - 60 * H).toISOString() })] })[1];
     const { container } = envolver(<TabelaOutras {...props([velho], 'simples', { rotulo: 'Outras' })} />);
     expect(container.querySelector('tbody .c-aviso').textContent).toBe('Sem aviso nas últimas 48 h');
+  });
+});
+
+describe('medidasDasColunas (Completo: a borda direita cai sempre entre colunas)', () => {
+  it('sem largura (jsdom) ou sem colunas: não mede', () => {
+    expect(medidasDasColunas(0, 15)).toBeNull();
+    expect(medidasDasColunas(1000, 0)).toBeNull();
+  });
+  it.each([1184, 1098, 960, 720])('a %s px: moeda + k colunas de largura igual ocupam EXATAMENTE a largura (nada cortado)', (largura) => {
+    const m = medidasDasColunas(largura, 15);
+    expect(m.moeda + m.k * m.col).toBe(largura);
+    expect(m.moeda).toBeGreaterThanOrEqual(MOEDA_MIN);
+    expect(m.col).toBeGreaterThanOrEqual(COL_MIN);
+    expect(m.k).toBeGreaterThanOrEqual(1);
+    expect(m.k).toBeLessThan(15);
+  });
+  it('tabela curta cabe inteira: as colunas esticam e não sobra rolagem', () => {
+    const m = medidasDasColunas(1184, 4);
+    expect(m.k).toBe(4);
+    expect(m.moeda + 4 * m.col).toBe(1184);
   });
 });
