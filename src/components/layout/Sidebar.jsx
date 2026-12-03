@@ -7,6 +7,7 @@ import { useAllMonitoredAssets } from '@/hooks/useAllMonitoredAssets';
 import { SCAN_CADENCE_MS } from '@/lib/pollingIntervals';
 import DataHealthChip from '@/components/layout/DataHealthChip';
 import { toast } from '@/components/ui/use-toast';
+import { emRonda } from './cascoRonda';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogFooter,
@@ -35,14 +36,15 @@ const NAV_ITEMS = [
 // sheet), o que dobra o alvo de toque pra ~65px sem remover nenhuma rota.
 const CORE_MOBILE_PATHS = ['/', '/trades', '/assets', '/alerts', '/history'];
 
-// Desktop sidebar (icon-only, left)
-function DesktopSidebar() {
+// Desktop sidebar (icon-only, left). `rotulos` (só na tela Ronda, `/dashboard-novo`): faixa de 76 px com o NOME de cada tela escrito sob o
+// ícone. Fora dessa rota o menu é exatamente o de antes (só ícones, 56 px).
+function DesktopSidebar({ rotulos = false }) {
   const location = useLocation();
   const [hovered, setHovered] = useState(null);
 
   return (
     <aside
-      className="hidden md:flex fixed left-0 top-0 h-full w-14 flex-col items-center z-40"
+      className={`hidden md:flex fixed left-0 top-0 h-full ${rotulos ? 'w-[76px]' : 'w-14'} flex-col items-center z-40`}
       style={{
         background: 'rgba(18, 17, 15, 0.75)',
         borderRight: '1px solid rgba(255,255,255,0.04)',
@@ -64,7 +66,7 @@ function DesktopSidebar() {
 
       <div className="w-6 mb-3" style={{ height: 1, background: 'rgba(255,255,255,0.05)' }} />
 
-      <nav className="flex flex-col items-center gap-1 flex-1 w-full px-2">
+      <nav className={`flex flex-col items-center gap-1 flex-1 w-full px-2${rotulos ? ' min-h-0 overflow-y-auto' : ''}`} aria-label={rotulos ? 'Telas do app' : undefined}>
         {NAV_ITEMS.map(item => {
           const isActive = location.pathname === item.path;
           return (
@@ -73,7 +75,7 @@ function DesktopSidebar() {
                 to={item.path}
                 aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}
-                className="flex items-center justify-center w-full h-10 rounded-lg transition-all duration-200 relative"
+                className={`flex items-center justify-center w-full ${rotulos ? 'flex-col gap-0.5 h-[50px] shrink-0' : 'h-10'} rounded-lg transition-all duration-200 relative`}
                 style={{
                   background: isActive ? 'rgba(93,181,134,0.07)' : hovered === item.path ? 'rgba(255,255,255,0.04)' : 'transparent',
                   border: isActive ? '1px solid rgba(93,181,134,0.15)' : '1px solid transparent',
@@ -93,9 +95,12 @@ function DesktopSidebar() {
                     transition: 'color 0.18s, filter 0.18s',
                   }}
                 />
+                {rotulos && (
+                  <span className="text-[11px] leading-none" style={{ color: isActive ? '#5db586' : 'rgba(255,255,255,0.78)' }}>{item.label}</span>
+                )}
               </Link>
               {/* Tooltip */}
-              <span className="pointer-events-none absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-md text-xs font-mono whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50"
+              <span className={`pointer-events-none absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-md text-xs font-mono whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50${rotulos ? ' hidden' : ''}`}
                 style={{ background: 'rgba(16,16,14,0.95)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.75)', boxShadow: '0 4px 16px rgba(0,0,0,0.4)' }}
               >{item.label}</span>
             </div>
@@ -232,8 +237,8 @@ function ClearLogsButton() {
   );
 }
 
-// Mobile bottom nav
-function MobileBottomNav() {
+// Mobile bottom nav. `rotulos` (só na tela Ronda): o nome de cada tela escrito sob o ícone, na própria barra de 64 px.
+function MobileBottomNav({ rotulos = false }) {
   const location = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const coreItems = NAV_ITEMS.filter(item => CORE_MOBILE_PATHS.includes(item.path));
@@ -260,9 +265,10 @@ function MobileBottomNav() {
       <nav
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around h-16"
         style={{
-          background: 'rgba(18, 17, 15, 0.92)',
-          
-          borderTop: '1px solid rgba(255,255,255,0.06)',
+          // Na Ronda a barra é OPACA (o texto da página não pode aparecer por baixo dela) e ganha uma borda superior clara; nas outras rotas, a de sempre.
+          background: rotulos ? 'rgb(24, 23, 21)' : 'rgba(18, 17, 15, 0.92)',
+
+          borderTop: rotulos ? '1px solid rgba(255,255,255,0.22)' : '1px solid rgba(255,255,255,0.06)',
         }}
       >
         {coreItems.map(item => {
@@ -273,7 +279,7 @@ function MobileBottomNav() {
               to={item.path}
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
-              className="flex items-center justify-center flex-1 h-full transition-all duration-200 relative"
+              className={`flex items-center justify-center ${rotulos ? 'flex-col gap-1 ' : ''}flex-1 h-full transition-all duration-200 relative`}
             >
               {isActive && (
                 <span
@@ -288,6 +294,7 @@ function MobileBottomNav() {
                   transition: 'color 0.18s, filter 0.18s',
                 }}
               />
+              {rotulos && <span className="text-[11px] leading-none" style={{ color: isActive ? '#5db586' : 'rgba(255,255,255,0.78)' }}>{item.label}</span>}
             </Link>
           );
         })}
@@ -296,7 +303,7 @@ function MobileBottomNav() {
           onClick={() => setMoreOpen(true)}
           aria-label="Mais opções de navegação"
           aria-current={isMoreActive ? 'page' : undefined}
-          className="flex items-center justify-center flex-1 h-full transition-all duration-200 relative"
+          className={`flex items-center justify-center ${rotulos ? 'flex-col gap-1 ' : ''}flex-1 h-full transition-all duration-200 relative`}
         >
           <MoreHorizontal
             className="w-[22px] h-[22px]"
@@ -305,6 +312,7 @@ function MobileBottomNav() {
               transition: 'color 0.18s, filter 0.18s',
             }}
           />
+          {rotulos && <span className="text-[11px] leading-none" style={{ color: isMoreActive ? '#5db586' : 'rgba(255,255,255,0.78)' }}>Mais</span>}
         </button>
       </nav>
 
@@ -350,10 +358,12 @@ function MobileBottomNav() {
 }
 
 export default function Sidebar() {
+  const location = useLocation();
+  const rotulos = emRonda(location.pathname);
   return (
     <>
-      <DesktopSidebar />
-      <MobileBottomNav />
+      <DesktopSidebar rotulos={rotulos} />
+      <MobileBottomNav rotulos={rotulos} />
     </>
   );
 }

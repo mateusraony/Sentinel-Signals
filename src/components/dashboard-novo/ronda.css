@@ -1,0 +1,430 @@
+/*
+ * Estilo da tela "Ronda". Aqui ficam só espaçamentos, formas e tamanhos: TODA cor e fonte vem de `tokens.css` (var(--r-*)).
+ * Tudo vive dentro de `.ronda` para não vazar para o resto do app.
+ *
+ * Mapa do arquivo: base e botões · cabeçalho (lente, menu) · veredito · seções e filtros · TABELAS (operações abertas, outras moedas, cartões no celular) · detalhe da linha ·
+ * gavetas · capítulos · rodapé · movimento.
+ */
+
+.ronda {
+  font-family: var(--r-fonte);
+  font-size: var(--r-t-corpo);
+  line-height: 1.5;
+  color: var(--r-texto);
+  background: var(--r-fundo);
+  border-radius: var(--r-raio-superficie);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  min-height: 60vh;
+}
+.ronda :where(button, input, select) { font-family: inherit; }
+.ronda [hidden] { display: none !important; }
+.ronda :where(button, a, input, select, [tabindex='0']):focus-visible {
+  outline: 3px solid var(--r-foco);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.ronda .pagina { max-width: 1360px; margin: 0 auto; padding: 14px 12px 28px; }
+@media (max-width: 719px) { .ronda .pagina { padding: 12px 6px 24px; } }
+@media (min-width: 720px) { .ronda .pagina { padding: 18px 20px 32px; } }
+@media (min-width: 1180px) { .ronda .pagina { padding: 18px 28px 36px; } }
+
+.ronda .numero { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
+.ronda .nota { font-size: var(--r-t-mini); color: var(--r-texto-suave); line-height: 1.45; margin: 0; }
+.ronda .so-leitor {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.ronda .secao-titulo { font-size: var(--r-t-titulo); font-weight: 700; margin: 0; line-height: 1.3; }
+.ronda .vazio { color: var(--r-texto-suave); margin: 8px 0; }
+.ronda .vazio-curto { display: flex; align-items: center; gap: 8px; color: var(--r-texto-suave); margin: 8px 0; font-size: var(--r-t-mini); }
+.ronda .link { color: var(--r-info); text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: 44px; }
+.ronda .chevron { transition: transform 220ms; flex: none; }
+
+/* ───────────── Botões ───────────── */
+.ronda .botao {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 16px; border-radius: var(--r-raio-controle);
+  border: 1px solid var(--r-controle); background: transparent; color: var(--r-texto);
+  font-size: var(--r-t-corpo); font-weight: 600; cursor: pointer; text-decoration: none; text-align: center;
+  transition: background-color 120ms;
+}
+.ronda .botao:hover:not(:disabled) { background: var(--r-superficie-alta); }
+.ronda .botao:disabled { opacity: 0.55; cursor: default; }
+.ronda .botao-forte { background: var(--r-texto); color: var(--r-fundo); border-color: var(--r-texto); }
+.ronda .botao-forte:hover:not(:disabled) { background: var(--r-texto-suave); }
+/* Botão de TEXTO: sem borda, só a palavra (o alvo continua com 44 px de altura). */
+.ronda .botao-texto { border-color: transparent; padding: 0 10px; font-size: var(--r-t-mini); color: var(--r-info); text-decoration: underline; text-underline-offset: 3px; }
+.ronda .botao-texto:hover:not(:disabled) { background: var(--r-superficie-alta); }
+.ronda .ajuda { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -12px -8px; border: 0; background: transparent; color: var(--r-info); cursor: pointer; }
+.ronda .gira { animation: ronda-gira 1s linear infinite; }
+@keyframes ronda-gira { to { transform: rotate(360deg); } }
+
+/* ───────────── Conteúdo antigo reaproveitado (cores fixas para fundo escuro) ───────────── */
+.ronda-legado { color: hsl(var(--foreground)); border-radius: 12px; }
+.ronda[data-tema='claro'] .ronda-legado { background: hsl(var(--background)); padding: 14px; }
+.ronda .faixa-aviso { display: grid; gap: 12px; margin-bottom: 14px; }
+.ronda .faixa-aviso:empty { display: none; }
+.ronda-legado-pilha { display: grid; gap: 16px; }
+.ronda-legado-duas { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .ronda-legado-duas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ronda .cartao-classico { margin-top: 16px; max-width: 460px; }
+
+/* ───────────── Cabeçalho: título, "Atualizado", lente, lembretes, opções ───────────── */
+.ronda .cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
+.ronda .cabeca-titulo { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; }
+.ronda .h1 { font-weight: 700; font-size: 1.375rem; line-height: 1.2; margin: 0; letter-spacing: -0.005em; }
+.ronda .atualizado { white-space: nowrap; }
+.ronda .cabeca-acoes { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.ronda .lente { display: inline-flex; align-items: center; gap: 8px; }
+.ronda .lente-opcoes { display: inline-flex; border: 1px solid var(--r-controle); border-radius: var(--r-raio-controle); overflow: hidden; }
+.ronda .lente-opcao {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0;
+  background: transparent; color: var(--r-texto); font-size: var(--r-t-corpo); font-weight: 600; cursor: pointer;
+}
+.ronda .lente-opcao + .lente-opcao { border-left: 1px solid var(--r-controle); }
+.ronda .lente-opcao[aria-pressed='true'] { background: var(--r-superficie-alta); color: var(--r-texto); box-shadow: inset 0 0 0 1px var(--r-texto-suave); }
+.ronda .lente-opcao:focus-visible { border-radius: 0; }
+/* ── celular: o título e as opções na 1ª linha; a lente (grande) e o atalho dos lembretes na 2ª — tudo numa grade só ── */
+
+@media (max-width: 719px) {
+  .ronda .cabeca { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'titulo menu' 'lente conferir'; gap: 4px 8px; align-items: center; }
+  .ronda .cabeca-titulo { grid-area: titulo; }
+  .ronda .cabeca-acoes { display: contents; }
+  .ronda .lente { grid-area: lente; }
+  .ronda .lente-opcoes { flex: 1 1 auto; }
+  .ronda .lente-opcao { flex: 1 1 0; padding: 0 10px; }
+  .ronda .botao-conferir { grid-area: conferir; padding: 0 10px; }
+  .ronda .botao-opcoes { grid-area: menu; width: 44px; padding: 0; }
+  .ronda .veredito { margin-bottom: 12px; }
+  .ronda .veredito-simulado { font-size: 0.875rem; line-height: 1.3; }
+}
+.ronda .menu-raiz { position: relative; display: inline-block; }
+.ronda .menu {
+  position: absolute; right: 0; top: calc(100% + 6px); min-width: 230px; background: var(--r-superficie); color: var(--r-texto); border: 1px solid var(--r-borda); border-radius: 10px; padding: 6px; z-index: 120;
+  font-family: var(--r-fonte);
+}
+.ronda .menu-rotulo { padding: 6px 10px; font-size: var(--r-t-mini); color: var(--r-texto-suave); font-weight: 600; }
+.ronda .menu-item { display: flex; width: 100%; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 8px; cursor: pointer; font-size: var(--r-t-corpo); }
+.ronda .menu-item:hover, .ronda .menu-item[aria-pressed='true'] { background: var(--r-superficie-alta); }
+.ronda .menu-marca { width: 18px; display: inline-grid; place-items: center; color: var(--r-texto-suave); }
+.ronda .menu-separador { height: 1px; background: var(--r-linha); margin: 6px 4px; }
+.ronda .menu-dica { margin: 4px 10px 8px; max-width: 26ch; font-size: var(--r-t-mini); color: var(--r-texto-suave); line-height: 1.4; }
+/* Opções: só o ícone ⋯, discreto (sem borda até passar o mouse ou focar) */
+.ronda .botao-opcoes { width: 44px; padding: 0; border-color: transparent; color: var(--r-texto-suave); }
+.ronda .botao-opcoes:hover, .ronda .botao-opcoes[aria-expanded='true'] { border-color: var(--r-controle); color: var(--r-texto); }
+
+/* ───────────── Veredito: UMA frase grande e UM número ───────────── */
+.ronda .veredito { display: grid; gap: 6px; margin: 6px 0 26px; justify-items: start; }
+.ronda .veredito-corpo { display: grid; gap: 4px; }
+.ronda .veredito-titulo { display: flex; align-items: flex-start; gap: 12px; margin: 0; font-size: var(--r-t-veredito); font-weight: 700; line-height: 1.12; letter-spacing: -0.012em; max-width: 26em; }
+.ronda .veredito-icone { flex: none; margin-top: 0.18em; width: 0.8em; height: 0.8em; color: var(--r-texto-suave); }
+.ronda .veredito[data-tom='ok'] .veredito-icone { color: var(--r-ganho); }
+.ronda .veredito[data-tom='atencao'] .veredito-icone { color: var(--r-atencao); }
+.ronda .veredito[data-tom='erro'] .veredito-icone { color: var(--r-perda); }
+.ronda .veredito-apoio { margin: 0; font-size: var(--r-t-apoio); line-height: 1.35; color: var(--r-texto); max-width: 60ch; }
+.ronda .veredito-nota { margin: 2px 0 0; max-width: 80ch; font-size: var(--r-t-corpo); color: var(--r-texto-suave); line-height: 1.4; }
+.ronda .veredito-simulado { margin: 2px 0 0; font-size: var(--r-t-corpo); line-height: 1.4; color: var(--r-texto-suave); max-width: 80ch; }
+.ronda .ausencia-frase { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: var(--r-t-corpo); max-width: 80ch; padding-left: 10px; border-left: 4px solid var(--r-agora); }
+
+/* ───────────── Seções, busca e filtros ───────────── */
+.ronda .lista { container: lista / inline-size; display: grid; gap: 26px; min-width: 0; }
+.ronda .secao { display: grid; gap: 10px; min-width: 0; }
+.ronda .secao-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.ronda .busca { position: relative; display: inline-flex; align-items: center; color: var(--r-texto-suave); }
+.ronda .busca svg { position: absolute; left: 12px; pointer-events: none; }
+.ronda .busca input { box-sizing: border-box; min-height: 44px; width: 17em; padding: 0 12px 0 36px; background: var(--r-fundo); color: var(--r-texto); border: 1px solid var(--r-controle); border-radius: var(--r-raio-controle); font-size: var(--r-t-corpo); }
+.ronda .busca input::placeholder { color: var(--r-texto-suave); opacity: 0.9; }
+.ronda .filtros-resumo { margin: 0 0 4px; }
+.ronda .filtros-corpo { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 4px 0 10px; }
+.ronda .chips-grupo { display: grid; gap: 4px; }
+.ronda .chips-nome { font-size: var(--r-t-mini); font-weight: 700; color: var(--r-texto-suave); }
+.ronda .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ronda .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px; border: 1px solid var(--r-controle); border-radius: 999px; background: transparent; color: var(--r-texto); font-size: var(--r-t-corpo); font-weight: 600; cursor: pointer; }
+.ronda .chip:hover { background: var(--r-superficie-alta); }
+.ronda .chip[aria-pressed='true'] { background: var(--r-superficie-alta); color: var(--r-texto); border-color: var(--r-texto-suave); }
+.ronda .campo { display: grid; gap: 4px; font-size: var(--r-t-mini); color: var(--r-texto-suave); }
+.ronda .campo select, .ronda .campo input { min-height: 44px; padding: 0 12px; background: var(--r-fundo); color: var(--r-texto); border: 1px solid var(--r-controle); border-radius: var(--r-raio-controle); font-size: var(--r-t-corpo); }
+@media (max-width: 719px) {
+  .ronda .busca { width: 100%; }
+  .ronda .busca input { width: 100%; }
+}
+.ronda .aviso { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px 10px; padding: 10px 12px; border-radius: var(--r-raio-controle); background: var(--r-atencao-fundo); border-left: 4px solid var(--r-atencao); color: var(--r-texto); font-size: var(--r-t-mini); width: 100%; box-sizing: border-box; }
+.ronda .aviso svg { flex: none; color: var(--r-atencao); margin-top: 1px; }
+.ronda .aviso span { flex: 1 1 12ch; }
+.ronda .esqueleto-linhas { display: grid; gap: 10px; }
+.ronda .esqueleto-linha { height: 64px; border-radius: 8px; background: var(--r-superficie); }
+.ronda .carteira { margin: 10px 0 0; font-size: var(--r-t-mini); color: var(--r-texto-suave); max-width: 90ch; }
+
+/* ───────────────────────────── TABELAS (v4): operações abertas e outras moedas ─────────────────────────────
+ * Uma tabela de verdade (<table>) por seção, no padrão de quem acompanha posições: cabeçalho de coluna em palavras, números à direita, filete fino
+ * entre as linhas, sem cartão dentro de cartão. No Completo é a MESMA tabela com mais colunas, cabeçalho fixo e rolagem horizontal interna.
+ * Estreito (`@container lista`, celular): cada linha vira um cartão com 3 números grandes; o mesmo HTML, só o CSS muda. */
+.ronda .tabela { position: relative; min-width: 0; max-width: 100%; background: var(--r-superficie); border: 1px solid var(--r-linha); border-radius: var(--r-raio-superficie); }
+.ronda .tabela-rolagem { overflow-x: auto; border-radius: inherit; }
+.ronda .tabela[data-lente='completo'] .tabela-rolagem { max-height: 72vh; overflow: auto; }
+.ronda .tabela table { width: 100%; border-collapse: collapse; }
+.ronda .tabela[data-lente='completo'] table { width: max-content; min-width: 100%; }
+.ronda .tabela th, .ronda .tabela td { text-align: left; font-weight: 400; vertical-align: middle; }
+.ronda .tabela thead th {
+  padding: 14px 16px 10px; font-size: var(--r-t-mini); font-weight: 600; color: var(--r-texto-suave); white-space: nowrap;
+  border-bottom: 1px solid var(--r-linha); background: var(--r-superficie);
+}
+.ronda .tabela[data-lente='completo'] thead th { position: sticky; top: 0; z-index: 2; }
+.ronda .tabela th.c-num, .ronda .tabela td.c-num { text-align: right; }
+.ronda .tabela tbody tr.op > *, .ronda .tabela tbody tr.outra > * { padding: 12px 16px; }
+.ronda .tabela tbody tr.op:not(:first-child) > *, .ronda .tabela tbody tr.outra:not(:first-child) > * { border-top: 1px solid var(--r-linha); }
+.ronda .tabela tbody tr.op, .ronda .tabela tbody tr.outra { cursor: pointer; }
+.ronda .tabela tbody tr.op:hover > *, .ronda .tabela tbody tr.outra:hover > * { background: var(--r-superficie-alta); }
+.ronda .tabela td, .ronda .tabela tbody th { background: var(--r-superficie); }
+.ronda .tabela td.c-extra { white-space: nowrap; font-size: var(--r-t-mini); }
+.ronda .tabela td.c-mais { display: none; }
+
+/* mais colunas à direita: um degradê discreto na borda avisa que a tabela rola para o lado */
+.ronda .tabela[data-rola='sim']::after {
+  content: ''; position: absolute; top: 1px; bottom: 1px; right: 1px; width: 14px; pointer-events: none; border-radius: 0 var(--r-raio-superficie) var(--r-raio-superficie) 0;
+  background: linear-gradient(to right, transparent, var(--r-superficie) 85%); z-index: 4;
+}
+
+/* a primeira coluna (a moeda) fica parada quando a tabela rola para o lado */
+.ronda .tabela th.c-moeda { min-width: 230px; position: sticky; left: 0; z-index: 1; }
+.ronda .tabela thead th.c-moeda { z-index: 3; }
+.ronda .tabela .c-aviso { min-width: 220px; }
+
+/* COMPLETO, tabela larga: colunas de largura IGUAL e fixa. O JS (`useColunas`, Tabela.jsx) escolhe quantas colunas cabem e ajusta `--w-col`/`--w-moeda` para
+ * que a borda direita caia SEMPRE entre duas colunas; a rolagem encaixa (snap) de coluna em coluna. Nenhuma célula aparece cortada pela metade. */
+@container lista (min-width: 720px) {
+  .ronda .tabela[data-lente='completo'] .tabela-rolagem { scroll-snap-type: x mandatory; scroll-padding-left: var(--w-moeda, 230px); }
+  .ronda .tabela[data-lente='completo'] table { table-layout: fixed; width: calc(var(--w-moeda, 230px) + var(--n-col, 15) * var(--w-col, 148px)); min-width: 0; }
+  .ronda .tabela[data-lente='completo'] thead th.c-moeda { width: var(--w-moeda, 230px); min-width: 0; }
+  .ronda .tabela[data-lente='completo'] thead th:not(.c-moeda) { width: var(--w-col, 148px); min-width: 0; white-space: normal; line-height: 1.25; scroll-snap-align: start; }
+  .ronda .tabela[data-lente='completo'] td.c-res, .ronda .tabela[data-lente='completo'] td.c-prot, .ronda .tabela[data-lente='completo'] td.c-alvo,
+  .ronda .tabela[data-lente='completo'] .c-aviso { min-width: 0; }
+  .ronda .tabela[data-lente='completo'] tbody tr.op > *, .ronda .tabela[data-lente='completo'] tbody tr.outra > *, .ronda .tabela[data-lente='completo'] thead th { padding-left: 12px; padding-right: 12px; }
+  .ronda .tabela[data-lente='completo'] .sub, .ronda .tabela[data-lente='completo'] td.c-aviso .v-texto { display: block; white-space: normal; text-wrap: balance; }
+  .ronda .tabela[data-lente='completo'] td.c-extra { white-space: normal; overflow-wrap: anywhere; }
+  .ronda .tabela[data-lente='completo'] .v-grande { font-size: 1.375rem; }
+  .ronda .tabela[data-lente='completo'] .v-medio { font-size: 1rem; }
+}
+.ronda .tabela td.c-aviso .v-texto { font-size: var(--r-t-corpo); color: var(--r-texto); }
+
+.ronda .linha-botao {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0; border: 0; background: transparent;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 8px;
+}
+.ronda .m-nome { display: grid; gap: 1px; min-width: 0; }
+.ronda .m-simbolo { font-size: 1.125rem; font-weight: 700; line-height: 1.2; }
+.ronda .m-lado { font-size: var(--r-t-mini); color: var(--r-texto-suave); line-height: 1.3; }
+.ronda .m-selo { display: inline-flex; align-items: flex-start; gap: 5px; margin-top: 3px; font-size: var(--r-t-mini); font-weight: 600; color: var(--r-atencao); line-height: 1.3; }
+.ronda .m-selo svg { flex: none; margin-top: 1px; }
+.ronda .linha-seta { margin-left: 2px; flex: none; color: var(--r-texto-suave); transition: transform 180ms; }
+.ronda tr[data-aberta='sim'] .linha-seta { transform: rotate(180deg); }
+.ronda tr.op[data-atencao='sim'] > th.c-moeda, .ronda tr.outra[data-atencao='sim'] > th.c-moeda { box-shadow: inset 4px 0 0 var(--r-atencao); }
+
+/* os números */
+.ronda .tabela .v { display: block; font-size: var(--r-t-corpo); font-weight: 600; line-height: 1.25; white-space: nowrap; }
+.ronda .tabela .v-grande { font-size: 1.625rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+.ronda .tabela .v-medio { font-size: 1.125rem; }
+.ronda .tabela .v[data-tom='ganho'] { color: var(--r-ganho); }
+.ronda .tabela .v[data-tom='perda'] { color: var(--r-perda); }
+.ronda .tabela .sub { display: block; margin-top: 1px; font-size: var(--r-t-mini); color: var(--r-texto-suave); line-height: 1.3; }
+.ronda .tabela td.c-res { min-width: 140px; }
+.ronda .tabela td.c-prot, .ronda .tabela td.c-alvo { min-width: 150px; }
+
+/* a linha que abre: as 3 frases e o botão "Tudo sobre" */
+.ronda .tabela tr.detalhe-linha > td { padding: 0; border-top: 1px solid var(--r-linha); background: var(--r-superficie-alta); }
+.ronda .detalhe-sticky { position: sticky; left: 0; box-sizing: border-box; width: calc(100cqw - 2px); padding: 16px 20px 20px; }
+
+/* a linha "Próximo evento importante" */
+.ronda .proximo-evento {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 0 18px; box-sizing: border-box;
+  border: 1px solid var(--r-linha); border-radius: var(--r-raio-controle); background: transparent; color: var(--r-texto);
+  font: inherit; font-size: var(--r-t-corpo); text-align: left; cursor: pointer;
+}
+.ronda .proximo-evento:hover { background: var(--r-superficie); }
+.ronda .pe-rotulo { color: var(--r-texto-suave); }
+/* evento iminente (2 h antes) ou em andamento (30 min depois): fundo e borda âmbar sutis; a PALAVRA do rótulo também muda ("Evento em breve:", "Evento agora:") */
+.ronda .proximo-evento[data-modo='iminente'], .ronda .proximo-evento[data-modo='durante'] { border-color: var(--r-agora); background: var(--r-ausencia); }
+.ronda .proximo-evento[data-modo='iminente'] .pe-rotulo, .ronda .proximo-evento[data-modo='durante'] .pe-rotulo { color: var(--r-texto); font-weight: 600; }
+
+/* links para a aba onde a lista inteira mora ("Ver tudo em Trades", "Gerenciar em Ativos"): texto claro, alvo de 44 px */
+.ronda .secao-links { margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 22px; }
+.ronda .lembretes-gaveta .secao-links { justify-content: flex-start; }
+.ronda .secao > .secao-links { margin-top: -6px; }
+.ronda .link-seta { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; color: var(--r-info); font-size: var(--r-t-corpo); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── estreito (celular): cada linha vira um cartão ── */
+@container lista (max-width: 719px) {
+  .ronda .lista { gap: 22px; }
+  /* uma lista só: as operações em cima, logo abaixo as moedas vigiadas e, por último, a linha do evento (que sobe ao topo quando está perto) */
+  .ronda .lista { gap: 14px; }
+  .ronda .lista > .ausencia-frase { order: -1; }
+  .ronda .lista > .secao-ops { order: 1; }
+  .ronda .lista > .secao-moedas { order: 2; }
+  .ronda .lista > .proximo-evento { order: 3; margin-top: 8px; }
+  .ronda .lista > .proximo-evento:not([data-modo='normal']) { order: 0; margin-top: 0; }
+  .ronda .tabela[data-tipo='operacoes'] { background: transparent; border: 0; }
+  .ronda .tabela[data-lente='completo'] .tabela-rolagem { max-height: none; overflow: visible; }
+  .ronda .tabela table, .ronda .tabela tbody, .ronda .tabela tr, .ronda .tabela td, .ronda .tabela tbody th { display: block; }
+  .ronda .tabela table { width: 100% !important; min-width: 0 !important; }
+  .ronda .tabela caption { position: absolute; }
+  .ronda .tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ronda .tabela tbody tr.op, .ronda .tabela tbody tr.outra { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 4px 14px; padding: 8px 14px 12px; }
+  .ronda .tabela tbody tr.op > *, .ronda .tabela tbody tr.outra > * { padding: 0; border-top: 0 !important; background: transparent !important; }
+  .ronda .tabela tbody tr.op { margin-bottom: 10px; background: var(--r-superficie); border: 1px solid var(--r-linha); border-radius: var(--r-raio-superficie); }
+  .ronda .tabela tbody tr.op[data-aberta='sim'] { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom-color: transparent; }
+  .ronda .tabela tbody tr.outra:not(:first-child) { border-top: 1px solid var(--r-linha); }
+  .ronda .tabela tbody tr.op:hover, .ronda .tabela tbody tr.outra:hover { background: var(--r-superficie-alta); }
+  .ronda .tabela th.c-moeda { position: static; min-width: 0; grid-column: 1 / -1; grid-row: 1; box-shadow: none !important; }
+  .ronda .tabela tr[data-atencao='sim'] { box-shadow: inset 4px 0 0 var(--r-atencao); }
+  .ronda .tabela td.c-tempo { grid-column: 2; grid-row: 1; align-self: center; justify-self: end; text-align: right; z-index: 1; pointer-events: none; }
+  /* Resultado grande à esquerda; Proteção e Alvo empilhados à direita (rótulo à esquerda, número à direita) */
+  .ronda .tabela td.c-res { grid-column: 1; grid-row: 2 / span 2; min-width: 0; text-align: left; align-self: start; }
+  .ronda .tabela td.c-prot { grid-column: 2; grid-row: 2; min-width: 0; }
+  .ronda .tabela td.c-alvo { grid-column: 2; grid-row: 3; min-width: 0; }
+  .ronda .tabela td.c-prot, .ronda .tabela td.c-alvo { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-items: baseline; }
+  .ronda .tabela td.c-prot .v, .ronda .tabela td.c-alvo .v { text-align: right; }
+  .ronda .tabela td.c-prot .sub, .ronda .tabela td.c-alvo .sub { grid-column: 1 / -1; text-align: right; margin-top: 0; }
+  .ronda .tabela td[data-rotulo]::before { content: attr(data-rotulo); display: block; font-size: var(--r-t-mini); font-weight: 600; color: var(--r-texto-suave); line-height: 1.3; }
+  .ronda .tabela td.c-res .v-grande { font-size: 1.75rem; }
+  .ronda .tabela td.c-prot .v-medio, .ronda .tabela td.c-alvo .v-medio { font-size: 1rem; }
+  .ronda .tabela td.c-tempo .v { font-size: var(--r-t-corpo); }
+  .ronda .tabela td.c-tempo::before { display: inline; margin-right: 4px; font-weight: 400; }
+  .ronda .tabela td.c-tempo .v { display: inline; }
+  .ronda .tabela td.c-aviso { grid-column: 1 / -1; }
+  .ronda .tabela td.c-aviso::before { display: none; }
+  .ronda .tabela .linha-botao { min-height: 48px; }
+  .ronda .tabela .linha-seta { margin-left: auto; }
+  .ronda .tabela tr.op td.c-tempo { margin-right: 30px; }
+  /* Completo no celular: os outros números ficam recolhidos em "Mais números" */
+  .ronda .tabela tr.op td.c-extra { display: none; }
+  .ronda .tabela tr.op[data-mais='sim'] td.c-extra { display: block; margin-top: 6px; white-space: normal; font-size: var(--r-t-mini); }
+  .ronda .tabela tr.op[data-mais='sim'] td.c-extra .v { font-size: var(--r-t-corpo); }
+  .ronda .tabela tr.op td.c-extra.c-tend { grid-column: 1 / -1; }
+  .ronda .tabela tr.outra td.c-extra { display: block; margin-top: 4px; text-align: left; white-space: normal; }
+  .ronda .tabela tr.outra td.c-extra.c-tend { grid-column: 1 / -1; }
+  .ronda .tabela td.c-mais { display: block; grid-column: 1 / -1; grid-row: 4; text-align: left; }
+  .ronda .tabela td.c-mais .botao { padding: 0; min-height: 44px; }
+  .ronda .tabela tbody tr.detalhe-linha { display: block; margin-bottom: 10px; background: var(--r-superficie-alta); border: 1px solid var(--r-linha); border-top: 0; border-radius: 0 0 var(--r-raio-superficie) var(--r-raio-superficie); }
+  .ronda .tabela[data-tipo='outras'] tbody tr.detalhe-linha { margin-bottom: 0; border-radius: 0; border-width: 0; }
+  .ronda .tabela tr.detalhe-linha > td { display: block; border-top: 0; }
+  .ronda .detalhe-sticky { position: static; width: auto; padding: 12px 14px 16px; }
+}
+
+/* ───────────── Detalhe da linha aberta ───────────── */
+.ronda .detalhe { display: grid; gap: 16px; }
+.ronda .detalhe-atencao { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ronda .detalhe-atencao li { display: flex; gap: 10px; align-items: flex-start; }
+.ronda .detalhe-atencao svg { flex: none; color: var(--r-atencao); margin-top: 3px; }
+.ronda .detalhe-subtitulo { margin: 0 0 6px; font-size: var(--r-t-titulo); font-weight: 700; }
+.ronda .tres { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px 24px; grid-template-columns: minmax(0, 1fr); }
+@container lista (min-width: 780px) { .ronda .tres { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ronda .tres-coluna { grid-template-columns: minmax(0, 1fr) !important; margin-bottom: 14px; }
+.ronda .tres-item { display: grid; gap: 2px; align-content: start; }
+.ronda .tres-titulo { font-size: var(--r-t-mini); color: var(--r-texto-suave); font-weight: 600; }
+.ronda .tres-texto { font-size: var(--r-t-corpo); line-height: 1.45; max-width: 44ch; }
+.ronda .dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 24px; margin: 0; }
+.ronda .dado dt { font-size: var(--r-t-mini); color: var(--r-texto-suave); margin-bottom: 2px; }
+.ronda .dado dd { margin: 0; display: grid; gap: 2px; font-size: 1.0625rem; font-weight: 600; }
+.ronda .dado dd .nota { font-weight: 400; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ronda .resultado[data-tom='ganho'] { color: var(--r-ganho); }
+.ronda .resultado[data-tom='perda'] { color: var(--r-perda); }
+.ronda .resultado { display: inline-flex; align-items: center; gap: 4px; }
+.ronda .ronda-nota-ajuda { display: grid; gap: 2px; }
+.ronda .ronda-nota-linha { display: inline-flex; align-items: center; gap: 2px; }
+.ronda .ajuda-texto { font-weight: 400; max-width: 34ch; }
+.ronda .tranquilizar { max-width: 70ch; }
+.ronda .tfs { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
+.ronda .tf { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--r-superficie-alta); font-size: var(--r-t-mini); }
+.ronda .tf-nome { font-weight: 700; }
+.ronda .tf[data-dir='alta'] svg { color: var(--r-ganho); }
+.ronda .tf[data-dir='baixa'] svg { color: var(--r-perda); }
+.ronda .acoes { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.ronda .desativada { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.ronda .lembretes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; width: 100%; }
+.ronda .lembrete { padding: 10px 0 6px; border-top: 1px solid var(--r-linha); display: grid; gap: 4px; }
+.ronda .lembrete:first-child { border-top: 0; }
+.ronda .lembrete-topo { display: flex; align-items: center; gap: 8px; }
+.ronda .lembrete-nome { font-weight: 700; }
+.ronda .lembrete-botoes { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 2px; }
+.ronda .idade[data-idade='media'] { color: var(--r-atencao); font-weight: 700; }
+.ronda .idade[data-idade='velha'] { color: var(--r-perda); font-weight: 700; }
+.ronda .lembretes-gaveta { display: grid; gap: 10px; justify-items: start; }
+
+/* Barra Perda → Entrada → 1ª meta → 2ª meta (na gaveta): cada nome e preço uma vez só, embaixo; "Agora" em cima */
+.ronda .ronda-barra-op { margin: 0; padding: 0 44px; position: relative; }
+@media (max-width: 479px) { .ronda .ronda-barra-op { padding: 0 28px; } }
+.ronda .ronda-barra-preco { position: relative; height: 22px; }
+.ronda .ronda-barra-preco span { position: absolute; transform: translateX(-50%); font-size: var(--r-t-mini); font-weight: 600; white-space: nowrap; }
+.ronda .ronda-barra-trilho { position: relative; height: 12px; border-radius: 6px; background: var(--r-superficie-alta); box-shadow: inset 0 0 0 1px var(--r-linha); margin-top: 2px; }
+.ronda .ronda-barra-risco { position: absolute; top: 0; bottom: 0; background: var(--r-perda-fundo); border: 1px solid var(--r-perda); box-sizing: border-box; border-radius: 6px; }
+.ronda .ronda-barra-avanco { position: absolute; top: 2px; bottom: 2px; background: var(--r-perda); border-radius: 4px; }
+.ronda .ronda-barra-avanco[data-ganhando='sim'] { background: var(--r-ganho); }
+.ronda .ronda-barra-tick { position: absolute; top: -5px; width: 2px; height: 22px; margin-left: -1px; background: var(--r-texto-suave); }
+.ronda .ronda-barra-tick[data-feito='sim'] { background: var(--r-ganho); }
+.ronda .ronda-barra-agora { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--r-texto); border: 4px solid var(--r-fundo); box-sizing: border-box; outline: 2px solid var(--r-texto); }
+.ronda .ronda-barra-rotulos { position: relative; margin-top: 12px; }
+.ronda .ronda-barra-rotulo { position: absolute; transform: translateX(-50%); display: grid; justify-items: center; line-height: 1.25; white-space: nowrap; }
+.ronda .ronda-barra-nome { font-size: var(--r-t-mini); color: var(--r-texto-suave); }
+.ronda .ronda-barra-valor { font-size: var(--r-t-mini); font-weight: 600; color: var(--r-texto); }
+.ronda .ronda-barra-rotulo[data-feito='sim'] .ronda-barra-nome { color: var(--r-ganho); }
+
+/* ───────────── Gavetas (Tudo sobre… e Para você conferir) ───────────── */
+.ronda .gaveta-fundo { position: fixed; inset: 0; z-index: 100; background: color-mix(in srgb, var(--r-fundo) 72%, transparent); }
+.ronda .gaveta {
+  position: fixed; z-index: 101; top: 0; right: 0; bottom: 0; width: min(580px, 100vw); display: flex; flex-direction: column;
+  background: var(--r-superficie); color: var(--r-texto); border-left: 1px solid var(--r-borda); font-family: var(--r-fonte);
+  animation: ronda-gaveta 220ms ease-out both;
+}
+@keyframes ronda-gaveta { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ronda .gaveta-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 4px 20px; }
+.ronda .gaveta-titulo { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.2; }
+.ronda .gaveta-fechar { color: var(--r-texto); text-decoration: none; border-color: var(--r-controle); }
+.ronda .gaveta-descricao { padding: 0 20px 10px; }
+.ronda .gaveta-corpo { overflow-y: auto; padding: 8px 20px 28px; border-top: 1px solid var(--r-linha); flex: 1 1 auto; }
+.ronda .tudo { display: grid; gap: 22px; }
+
+/* ───────────── Capítulos recolhíveis (sem número) ───────────── */
+.ronda .capitulos { margin-top: 28px; border-top: 1px solid var(--r-borda); }
+.ronda .capitulo { border-bottom: 1px solid var(--r-linha); }
+.ronda .capitulo-titulo { margin: 0; font-size: inherit; }
+.ronda .capitulo-botao { display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 12px 6px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.ronda .capitulo-botao:hover { background: var(--r-superficie); }
+.ronda .capitulo-textos { display: grid; gap: 2px; }
+.ronda .capitulo-nome { font-weight: 700; font-size: 1.125rem; }
+.ronda .capitulo-resumo { color: var(--r-texto-suave); font-size: var(--r-t-mini); max-width: 90ch; }
+.ronda .capitulo[data-aberto='sim'] .chevron { transform: rotate(180deg); }
+.ronda .capitulo-corpo { padding: 6px 6px 28px; display: grid; gap: 24px; }
+.ronda .parte { display: grid; gap: 10px; align-content: start; justify-items: start; }
+.ronda .parte > * { max-width: 100%; }
+.ronda .parte-titulo { margin: 0; font-size: var(--r-t-titulo); font-weight: 700; }
+.ronda .parte > .ronda-legado { width: 100%; display: grid; gap: 10px; }
+.ronda .encerradas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ronda .encerrada { display: flex; align-items: flex-start; gap: 10px; }
+.ronda .encerrada-marca { display: inline-flex; margin-top: 2px; }
+.ronda .encerrada[data-resultado='ganho'] .encerrada-marca { color: var(--r-ganho); }
+.ronda .encerrada[data-resultado='perda'] .encerrada-marca { color: var(--r-perda); }
+.ronda .encerrada[data-resultado='zero'] .encerrada-marca { color: var(--r-trilho); }
+.ronda .saude { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: var(--r-t-mini); }
+.ronda .saude svg { flex: none; margin-top: 1px; color: var(--r-texto-suave); }
+.ronda .saude[data-tom='ok'] svg { color: var(--r-ganho); }
+.ronda .saude[data-tom='atencao'] svg { color: var(--r-atencao); }
+.ronda .numeros { margin: 0; display: grid; gap: 10px; width: 100%; }
+.ronda .numeros-linha { display: grid; gap: 2px 16px; grid-template-columns: minmax(0, 1fr); }
+@container lista (min-width: 700px) { .ronda .numeros-linha { grid-template-columns: 200px minmax(0, 1fr); } }
+@media (min-width: 720px) { .ronda .numeros-linha { grid-template-columns: 200px minmax(0, 1fr); } }
+.ronda .numeros dt { font-weight: 700; }
+.ronda .numeros dd { margin: 0; display: grid; gap: 2px; }
+
+/* ───────────── Rodapé ───────────── */
+.ronda .rodape { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+
+/* ───────────── Movimento: respeita "reduzir movimento" ───────────── */
+@media (prefers-reduced-motion: reduce) {
+  .ronda .gaveta, .ronda .gira { animation: none; }
+  .ronda *, .ronda *::before, .ronda *::after { transition: none !important; }
+}
+
+/* Componentes ORIGINAIS reaproveitados (não mexemos neles, o Dashboard atual também os usa): só um ajuste escopado na ilha — o valor "+4,8% / −3,2%"
+   do cartão "Ganho / perda médios" tem `whitespace-nowrap` e estourava o cartão vizinho. */
+.ronda-legado .whitespace-nowrap.text-xl { white-space: normal; font-size: 1rem; overflow-wrap: anywhere; }

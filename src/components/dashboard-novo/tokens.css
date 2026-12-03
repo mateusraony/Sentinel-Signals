@@ -1,0 +1,173 @@
+/*
+ * TOKENS DA TELA "RONDA" (rota /dashboard-novo) — o ÚNICO lugar com cores e fontes da tela nova.
+ *
+ * Como mudar a aparência: peça "troque a cor do ganho" (ou da perda, da atenção, do fundo…) e só este arquivo muda.
+ * Como trocar o tema: o elemento raiz da página tem `data-tema="grafite" | "escuro" | "claro"`. Nada aqui vaza para o
+ * resto do app: tudo fica dentro de `.ronda`.
+ *
+ * A REGRA DAS CORES (a tela inteira obedece):
+ *  - ÂMBAR ("Lamparina", --r-agora) é só do "agora": o ponteiro AGORA, a faixa de ausência ("desde a sua última visita") e o anel de foco do teclado.
+ *    Nenhuma outra coisa usa âmbar.
+ *  - MENTA = ganho. CORAL = perda. A cor conta o RESULTADO; o lado (compra ou venda) é contado pela FORMA (triângulo para cima ou para baixo).
+ *  - ATENÇÃO tem tom próprio (orquídea), diferente do âmbar do "agora", e sempre vem com forma e palavra ("Atenção").
+ *  - Cor nunca é a única pista: cada marca tem uma forma própria e o texto diz o mesmo.
+ *
+ * Temas: GRAFITE (padrão) e ESCURO aparecem no menu "⋯" da tela. O CLARO SUAVE é EXPERIMENTAL: não aparece no menu, só abre por
+ * `?tema=claro` (ele destoa do menu escuro do app e o conteúdo antigo reaproveitado só foi desenhado para fundo escuro).
+ *
+ * Regras de contraste (conferidas por `tokens.test.js`, que LÊ este arquivo e calcula a razão de contraste, WCAG):
+ *  - texto no GRAFITE e no ESCURO: --r-texto e --r-texto-suave >= 7:1 sobre fundo, superfície, superfície alta e o passado da faixa (o cinza secundário, --r-texto-suave, >= 9:1
+ *    sobre fundo, superfície e passado da faixa e >= 8:1 sobre a superfície alta: notas e rótulos pequenos têm de ler sem esforço);
+ *    as cores de resultado usadas COMO TEXTO (ganho, perda, atenção, info) >= 7:1 sobre fundo e superfície (no claro, >= 4,5:1);
+ *  - texto sobre os fundos tingidos (--r-*-fundo): sempre --r-texto (a cor do sinal fica na marca e na borda, nunca em texto sobre o tingido);
+ *  - marcas de resultado, o trilho (--r-trilho) e o ponteiro >= 3:1; bordas de botões e campos (--r-controle) >= 3:1;
+ *  - bordas de painel (--r-borda) >= 3:1 sobre o fundo E sobre a superfície: o painel nunca "some" no fundo, em nenhum tema.
+ */
+
+/* Fonte: UMA família de texto, a Atkinson Hyperlegible Next (self-hosted por @fontsource-variable/atkinson-hyperlegible-next, licença OFL-1.1),
+   desenhada para distinguir caracteres parecidos. Ela tem a característica `tnum`: os números alinham em coluna
+   (font-variant-numeric: tabular-nums). Sem serifa.
+   SÓ OS DÍGITOS 0 a 9 vêm de outro arquivo (3,9 KB): o zero da Atkinson é riscado (parece "Ø") e ela não tem característica OpenType para tirar o risco
+   (só existem as glifas `zero` e `zero.tf`, as duas riscadas). O arquivo é o Inter (licença OFL-1.1, ver fonts/LICENSE-Inter-OFL.txt) reduzido aos dígitos,
+   com eixo de peso variável e `tnum`; entra por `unicode-range`, então nenhuma letra, pontuação ou sinal muda de fonte. */
+@font-face {
+  font-family: 'Ronda Digitos';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/ronda-digitos-wght.woff2') format('woff2-variations');
+  unicode-range: U+0030-0039;
+}
+.ronda {
+  --r-fonte: 'Ronda Digitos', 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Escala de texto (rem; 1rem = 16 px). Nada de texto abaixo de 13 px. */
+  --r-t-veredito: clamp(1.75rem, 1.15rem + 2.1vw, 2.75rem); /* a linha-veredito, a maior coisa da tela */
+  --r-t-apoio: clamp(1.0625rem, 0.95rem + 0.5vw, 1.25rem);  /* a segunda linha do veredito */
+  --r-t-numero: 1.125rem;  /* o resultado de cada operação */
+  --r-t-titulo: 1rem;      /* títulos de seção */
+  --r-t-corpo: 0.9375rem;  /* texto corrido e botões */
+  --r-t-mini: 0.8125rem;   /* notas, rótulos de eixo, datas */
+
+  /* Raios: poucos e com função. */
+  --r-raio-controle: 8px;
+  --r-raio-superficie: 14px;
+}
+
+/* No Simples nenhum texto fica abaixo de 14 px (o Completo, mais denso, mantém 13 px). */
+.ronda[data-lente='simples'] { --r-t-mini: 0.875rem; }
+
+/* ───────────────────────────── GRAFITE (padrão): cinza médio-escuro, sem preto e sem branco puro ───────────────────────────── */
+.ronda,
+.ronda[data-tema='grafite'] {
+  --r-fundo: #2a2e35;            /* Chão: fundo geral */
+  --r-superficie: #30343d;       /* gaveta, menu e a faixa de ausência por baixo */
+  --r-superficie-alta: #393e48;  /* itens sobre a superfície (botão, selo, linha aberta) */
+  --r-borda: #7a8391;            /* contorno de gaveta e menu (>= 3:1 sobre fundo e superfície) */
+  --r-linha: #424853;            /* linhas finas entre as tiras (decorativas) */
+  --r-controle: #98a0ad;         /* borda de botões e campos (>= 3:1) */
+  --r-trilho: #8791a0;           /* Trilho: o fio do eixo, as réguas, as marcas neutras (>= 3:1) */
+  --r-texto: #f1f3f6;            /* Giz: texto principal */
+  --r-texto-suave: #e6eaf0;      /* Névoa: texto secundário (notas, datas) */
+
+  --r-ganho: #6fdda6;            /* GANHO: menta */
+  --r-ganho-fundo: #34504a;      /* fundo tingido de ganho (texto sempre em --r-texto) */
+  --r-perda: #ffb9af;            /* PERDA: coral claro */
+  --r-perda-fundo: #55464a;
+  --r-atencao: #ecbdf8;          /* ATENÇÃO: orquídea (nunca o âmbar do agora) */
+  --r-atencao-fundo: #4d4357;
+  --r-info: #a2caf8;             /* INFORMAÇÃO e links: azul */
+  --r-info-fundo: #3d4b5c;
+
+  --r-agora: #f4be55;            /* Lamparina (âmbar): SÓ a faixa de ausência, o evento iminente/em andamento e o foco */
+  --r-foco: #f4be55;             /* anel de foco do teclado */
+  --r-faixa-passado: #262a30;    /* a metade "passado" do eixo: mais afundada que o futuro */
+  --r-ausencia: color-mix(in srgb, var(--r-agora) 16%, transparent); /* faixa "desde a sua última visita" */
+
+  /* Conteúdo ANTIGO reaproveitado (agenda, desempenho…): usa as variáveis de cor do app, aqui ajustadas ao tema. Valores em HSL "H S L". */
+  --background: 218 12% 18%;
+  --foreground: 216 22% 95%;
+  --card: 217 12% 22%;
+  --card-foreground: 216 22% 95%;
+  --muted: 217 12% 22%;
+  --muted-foreground: 216 16% 87%;
+  --border: 217 11% 31%;
+  --popover: 217 12% 22%;
+  --popover-foreground: 216 22% 95%;
+}
+
+/* ───────────────────────────── ESCURO: o mais fechado, para ambiente com pouca luz ───────────────────────────── */
+.ronda[data-tema='escuro'] {
+  --r-fundo: #14161a;
+  --r-superficie: #1c1f25;
+  --r-superficie-alta: #272b33;
+  --r-borda: #69717e;
+  --r-linha: #2b2f37;
+  --r-controle: #8a919d;
+  --r-trilho: #7a8393;
+  --r-texto: #eef0f3;
+  --r-texto-suave: #dfe3ea;
+
+  --r-ganho: #5fd69c;
+  --r-ganho-fundo: #213a35;
+  --r-perda: #ff9f94;
+  --r-perda-fundo: #3d2e31;
+  --r-atencao: #dea0ef;
+  --r-atencao-fundo: #382e42;
+  --r-info: #8fbdf5;
+  --r-info-fundo: #2a3541;
+
+  --r-agora: #f2b947;
+  --r-foco: #f2b947;
+  --r-faixa-passado: #101216;
+  --r-ausencia: color-mix(in srgb, var(--r-agora) 14%, transparent);
+
+  --background: 216 12% 8%;
+  --foreground: 216 13% 92%;
+  --card: 214 11% 12%;
+  --card-foreground: 216 13% 92%;
+  --muted: 214 11% 12%;
+  --muted-foreground: 214 9% 69%;
+  --border: 213 11% 20%;
+  --popover: 214 11% 12%;
+  --popover-foreground: 216 13% 92%;
+}
+
+/* ───────────────────────────── CLARO SUAVE (EXPERIMENTAL, só por ?tema=claro): cinza-claro, nunca branco puro ───────────────────────────── */
+.ronda[data-tema='claro'] {
+  --r-fundo: #e7e9ec;
+  --r-superficie: #f3f4f6;
+  --r-superficie-alta: #fafafb;
+  --r-borda: #737b85;
+  --r-linha: #d3d6db;
+  --r-controle: #6b737d;
+  --r-trilho: #6b737d;
+  --r-texto: #1b1f24;
+  --r-texto-suave: #2f363e;
+
+  --r-ganho: #075d45;
+  --r-ganho-fundo: #d0dddb;
+  --r-perda: #a3201a;
+  --r-perda-fundo: #e7d4d5;
+  --r-atencao: #6e2a86;
+  --r-atencao-fundo: #e2d6e8;
+  --r-info: #124a8c;
+  --r-info-fundo: #d1dbe6;
+
+  --r-agora: #8a5a00;
+  --r-foco: #124a8c;
+  --r-faixa-passado: #dcdfe3;
+  --r-ausencia: color-mix(in srgb, var(--r-agora) 14%, transparent);
+
+  /* O conteúdo antigo foi desenhado só para o escuro (cores fixas em branco/transparente): no tema claro ele aparece numa
+     "ilha" escura (ver .ronda-legado em ronda.css), com as variáveis do tema escuro do app. */
+  --background: 40 8% 7%;
+  --foreground: 40 14% 90%;
+  --card: 40 7% 9%;
+  --card-foreground: 40 14% 90%;
+  --muted: 40 7% 13%;
+  --muted-foreground: 40 6% 62%;
+  --border: 40 8% 17%;
+  --popover: 40 7% 9%;
+  --popover-foreground: 40 14% 90%;
+}
