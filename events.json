@@ -72,6 +72,8 @@
     "lastChangedAt": "2026-10-31T16:19:52.086Z",
     "values": {
       "previous": "+165 mil",
+      "actual": "-6 mil",
+      "revised": "+144 mil",
       "source": "BLS"
     }
   },
@@ -133,7 +135,10 @@
     "status": "a_confirmar",
     "firstSeenAt": "2026-10-31T16:19:52.086Z",
     "lastChangedAt": "2026-10-31T16:19:52.086Z",
-    "values": null
+    "values": {
+      "previous": "-6 mil",
+      "source": "BLS"
+    }
   },
   {
     "id": "CPI-2027-01-13",
