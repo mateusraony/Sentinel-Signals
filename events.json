@@ -97,6 +97,7 @@
     "lastChangedAt": "2026-10-31T16:19:52.086Z",
     "values": {
       "previous": "+0,4% m/m",
+      "actual": "-0,1% m/m · +3,7% a/a",
       "source": "BLS"
     }
   },
@@ -148,7 +149,10 @@
     "status": "a_confirmar",
     "firstSeenAt": "2026-10-31T16:19:52.086Z",
     "lastChangedAt": "2026-10-31T16:19:52.086Z",
-    "values": null
+    "values": {
+      "previous": "-0,1% m/m · +3,7% a/a",
+      "source": "BLS"
+    }
   },
   {
     "id": "FOMC-2027-01-27",
