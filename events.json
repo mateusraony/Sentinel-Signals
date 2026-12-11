@@ -78,16 +78,6 @@
     }
   },
   {
-    "id": "FOMC-2026-12-09",
-    "kind": "FOMC",
-    "reference": "2026-12",
-    "startsAtUtc": "2026-12-09T19:00:00.000Z",
-    "status": "oficial",
-    "firstSeenAt": "2026-10-31T16:19:52.086Z",
-    "lastChangedAt": "2026-10-31T16:19:52.086Z",
-    "values": null
-  },
-  {
     "id": "CPI-2026-12-10",
     "kind": "CPI",
     "reference": "2026-11",
