@@ -13,6 +13,8 @@ aninhados das pastas em que for mexer), `.claude/rules/operating-principles.md`,
 `docs/roadmap.md` ("Prioridades de hoje") e o item **285** de `docs/known-risks.md` (addenda 38–43, os mais recentes).
 Depois responda com um resumo curto do que entendeu e **espere o meu "pode seguir"** antes de codar.
 
+**Atualização de continuidade (17/12/2026, SOMENTE documentação):** ler também o **item 285 addendum 44** (tarefas CTX-V2-01…13) e as **linhas 5a–5c de `docs/roadmap.md`**, que passaram a ser a fila canônica da evolução de Contexto solicitada pelo proprietário. Não confundir com Fases 1–5 já implementadas. Nenhuma funcionalidade, infraestrutura, cron, provedor, score, scanner ou backtest foi alterado por esse registro. O ambiente atual usa a branch pública `context-data` do GitHub; **não iniciar Cloudflare ou uma base D1 sem prova de necessidade e aprovação**. Prints automáticos excluídos; TP3 somente pesquisa virtual futura.
+
 ## 1. Quem sou eu e como trabalhar comigo
 
 - Falo português, **não sou desenvolvedor**: linguagem simples, direta, profissional; aprofunde só quando ajudar a decidir.
@@ -53,7 +55,9 @@ Depois responda com um resumo curto do que entendeu e **espere o meu "pode segui
   durante o CPI (10/11)"** nas abas Trades e Histórico (portão medido: 28,8% das operações, ≤30%).
 - Relatório diário EMA+Supertrend no Telegram (itens 271–275), `neon-usage.yml`, `health-audit.yml`, backups.
 
-## 3. O que falta (nada urgente; em ordem)
+## 3. O que falta (estado histórico abaixo; para Contexto V2 prevalece o novo roadmap)
+
+**CTX-V2 — pedido de 17/12/2026 (PENDENTE, planejamento registrado):** consultar `docs/roadmap.md` linhas **5a–5c** e `docs/known-risks.md` item **285 addendum 44**. Prioridade: auditar jobs/fontes/licenças/cotas existentes antes de criar algo; depois três boletins informativos 07h/12h/21h, notícias/on-chain/sentimento com cache, alertas claros e história contextual por operação; somente depois pesquisa quantitativa/TP3 no backtest. **Não rodar nem implementar sem seguir os gates, a aprovação visual e as provas de orçamento gratuito**. O resumo das 21h **atual** só acontece em dias com divulgação (não afirmar que três boletins já estão feitos). As rotinas de contexto não devem depender de Neon e nenhum dado privado vai à branch pública.
 
 **A. Só o tempo resolve — conferir quando chegar a data (mensagem/tela reais):**
 1. **25/11/2026 ~09:30 de Brasília:** primeiro **PCE real** — aviso de antes no Telegram, tela com os 2 cartões, aviso de depois.
