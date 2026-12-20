@@ -190,7 +190,7 @@ git diff origin/main --stat -- src/lib/scanner.js src/lib/opExitRules.js src/lib
 | Conferência | Antes (linha de base) | Depois |
 |---|---|---|
 | `npm run lint` | ok | ok |
-| `npm test` | 335 arquivos (6 pulados) · 5.991 testes (87 pulados) | **343 arquivos (6 pulados) · 6.178 testes (87 pulados)** — +8 arquivos, +187 testes, nenhum antigo tocado |
+| `npm test` | 335 arquivos (6 pulados) · 5.991 testes (87 pulados) | **343 arquivos (6 pulados) · 6.182 testes (87 pulados)** — +8 arquivos, +191 testes, nenhum antigo tocado |
 | `npm run build` | ok | ok |
 | `npm run typecheck:ratchet` | 13 erros, teto 13 | 13 erros, teto 13 (não subiu) |
 

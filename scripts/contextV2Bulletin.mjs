@@ -86,7 +86,11 @@ export function buildBulletin({ slot, window, prevWindow = null, nowMs, records,
   const find = (m, metric, subject) => { for (const [, v] of m) if (v.record.metric === metric && v.record.subject === subject) return v; return null; };
 
   const inWin = (iso) => { const t = Date.parse(iso); return t >= window.startMs && t < window.endMs; };
-  const newsIn = news.filter((n) => inWin(n.publishedAt)).sort((a, b) => (a.relevance === b.relevance ? (a.publishedAt < b.publishedAt ? -1 : 1) : a.relevance === 'alta' ? -1 : b.relevance === 'alta' ? 1 : a.relevance === 'media' ? -1 : 1));
+  // Mesma notícia vinda do armazenamento e da coleta do dia: UMA vez, guardando a PRIMEIRA em que foi vista (`collectedAt` mais antigo).
+  const firstSeen = new Map();
+  for (const n of news) { const cur0 = firstSeen.get(n.id); if (!cur0 || Date.parse(n.collectedAt) < Date.parse(cur0.collectedAt)) firstSeen.set(n.id, n); }
+  // As-of: notícia só vale se já tinha sido COLETADA até o corte (mesma regra das leituras numéricas); sem isso uma simulação de ontem enxergaria o que chegou hoje.
+  const newsIn = [...firstSeen.values()].filter((n) => inWin(n.publishedAt) && Date.parse(n.collectedAt) <= asOfEnd).sort((a, b) => (a.relevance === b.relevance ? (a.publishedAt < b.publishedAt ? -1 : 1) : a.relevance === 'alta' ? -1 : b.relevance === 'alta' ? 1 : a.relevance === 'media' ? -1 : 1));
   // Só data firme conta como "aconteceu": evento com data a confirmar nunca vira "divulgado".
   const eventsIn = events.filter((e) => e.status !== 'a_confirmar' && e.startMs >= window.startMs && e.startMs < window.endMs && e.startMs <= nowMs);
   const missing = [];
@@ -190,8 +194,9 @@ export function buildBulletin({ slot, window, prevWindow = null, nowMs, records,
   const hr = find(cur, 'btc_hashrate_hps', 'BTC');
   if (!compact && (fee || hr)) {
     const bits = [];
-    if (fee) bits.push(`taxa de rede ${METRIC_VIEW.btc_fee_fastest_sat_vb.fmt(fee.record.value)}`);
-    if (hr) bits.push(`hashrate ${METRIC_VIEW.btc_hashrate_hps.fmt(hr.record.value)}`);
+    if (fee) bits.push(`taxa de rede ${METRIC_VIEW.btc_fee_fastest_sat_vb.fmt(fee.record.value)}${fee.stale ? ' (desatualizado)' : ''}`);
+    if (hr) bits.push(`hashrate ${METRIC_VIEW.btc_hashrate_hps.fmt(hr.record.value)}${hr.stale ? ' (desatualizado)' : ''}`);
+    for (const x of [fee, hr]) if (x?.stale) stale.push(`${METRIC_VIEW[x.record.metric].label} BTC`);
     l4.push(`${LABELS.observed}: Bitcoin on-chain — ${escapeHtml(bits.join(' · '))}`);
   } else if (!fee && !hr) missing.push('On-chain do Bitcoin');
   for (const ch of ['ETH', 'SOL']) {

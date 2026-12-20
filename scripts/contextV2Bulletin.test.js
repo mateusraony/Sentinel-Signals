@@ -94,6 +94,41 @@ describe('o que é fato, o que é observado e o que é hipótese', () => {
   });
 });
 
+describe('achados da revisão do PR #642 (reproduzidos antes da correção)', () => {
+  const FEDNEWS = 'Federal Reserve issues FOMC statement';
+  it('a mesma notícia vinda do armazenamento e da coleta aparece UMA vez (dedup por id)', () => {
+    const n = news(FEDNEWS);
+    const b = base({ news: [n, { ...n }] });
+    expect(b.text.split('FOMC statement').length - 1).toBe(1);
+  });
+  it('duplicata guarda a PRIMEIRA vez em que foi vista (a janela as-of usa essa)', () => {
+    const first = toNewsRecord({ title: FEDNEWS, publishedMs: W.startMs + 2 * H, link: 'https://www.federalreserve.gov/a.htm', guid: FEDNEWS }, FED, W.endMs);
+    const later = { ...first, collectedAt: new Date(NOW + 24 * H).toISOString() };
+    expect(base({ news: [later, first] }).text).toContain('FOMC statement');
+  });
+  it('notícia coletada DEPOIS do corte as-of não entra num boletim reconstruído para antes', () => {
+    const futuro = toNewsRecord({ title: FEDNEWS, publishedMs: W.startMs + 2 * H, link: 'https://www.federalreserve.gov/a.htm', guid: FEDNEWS }, FED, NOW + 24 * H);
+    expect(base({ news: [futuro] }).text).not.toContain('FOMC statement');
+    // o corte é o menor entre o relógio e o fim da janela + 3 h: nem relógio tardio traz de volta o que chegou depois dele
+    expect(base({ news: [futuro], nowMs: NOW + 25 * H }).text).not.toContain('FOMC statement');
+    const aTempo = toNewsRecord({ title: FEDNEWS, publishedMs: W.startMs + 2 * H, link: 'https://www.federalreserve.gov/a.htm', guid: FEDNEWS }, FED, W.endMs + 2 * H);
+    expect(base({ news: [aTempo], nowMs: NOW + 25 * H }).text).toContain('FOMC statement');
+  });
+  it('taxa de rede e hashrate velhos são ditos "desatualizados" e listados na seção 6', () => {
+    const velhoEm = W.endMs - 40 * H;
+    const recs = [...allRecords(),
+      mk({ provider: 'mempool', metric: 'btc_fee_fastest_sat_vb', subject: 'BTC', instrument: null, value: 12, eventTimeMs: velhoEm }),
+      mk({ provider: 'mempool', metric: 'btc_hashrate_hps', subject: 'BTC', instrument: null, value: 9e20, eventTimeMs: velhoEm })];
+    const b = base({ records: recs });
+    expect(b.text).toMatch(/taxa de rede[^\n]*\(desatualizado\)/);
+    expect(b.text).toMatch(/hashrate[^\n]*\(desatualizado\)/);
+    expect(b.stale.length).toBeGreaterThanOrEqual(2);
+    // e a leitura FRESCA não leva o aviso
+    const fresca = base({ records: [...allRecords(), mk({ provider: 'mempool', metric: 'btc_fee_fastest_sat_vb', subject: 'BTC', instrument: null, value: 12 })] });
+    expect(fresca.text).not.toMatch(/taxa de rede[^\n]*desatualizado/);
+  });
+});
+
 describe('dado ausente, velho, quebrado', () => {
   it('uma fonte caiu: o boletim sai mesmo assim e a seção 6 diz qual', () => {
     const recs = allRecords().filter((r) => r.provider !== 'okx');
