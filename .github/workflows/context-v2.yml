@@ -1,0 +1,52 @@
+name: Boletim de Contexto V2 — SIMULAÇÃO (Sentinel Signals)
+
+# docs/known-risks.md item 285, addendum 46 (Contexto de Mercado V2). Roda o boletim em SIMULAÇÃO: faz as consultas
+# públicas (somente leitura, GET, pelo governador de consumo), monta o boletim e MOSTRA no resumo do job.
+# NÃO grava nada (nem na branch context-data), NÃO envia nada ao Telegram, NÃO toca banco nem o motor.
+#
+# É também a prova das fontes novas contra a resposta REAL (a rede das sessões do Claude Code bloqueia esses
+# hosts; o servidor do GitHub os alcança): cada fonte aparece na tabela como `ok` ou com o código da falha.
+# Disparo MANUAL, de propósito: a coleta automática e o Telegram do boletim são fases futuras, dependem de
+# aprovação do proprietário e de flags próprias (desligadas por padrão).
+# Sem segredo nenhum, sem `npm ci` (só módulos nativos do Node e arquivos do repositório).
+
+on:
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Qual boletim simular? (auto = o último horário já passado)'
+        type: choice
+        default: auto
+        options:
+          - auto
+          - '07'
+          - '12'
+          - '21'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: context-v2
+  cancel-in-progress: false
+
+jobs:
+  simular:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Simular o boletim (nada é gravado nem enviado)
+        # A escolha do botão só chega ao script por `env:` (nunca dentro do texto do comando).
+        env:
+          SLOT: ${{ inputs.slot }}
+        run: |
+          set -o pipefail
+          node scripts/context-v2.mjs simular --slot "$SLOT" --live | tee -a "$GITHUB_STEP_SUMMARY"

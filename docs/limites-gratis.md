@@ -22,6 +22,8 @@ Fonte dos números: telas do próprio serviço (marcadas "tela") ou a documenta�
 | **Telegram (bot)** | ~30 mensagens/s no total e ~20/min por conversa (**conferir**) | Dezenas por dia | Muito baixo | — | Mensagem atrasada/recusada |
 | **BLS / FRED / BEA (chaves grátis)** | BLS v2: ~500 consultas/dia com chave; FRED e BEA: ~100 por minuto (**conferir**) | 3 coletas por dia + janela de divulgação | Baixo | Sonda (`context-probe.yml`) | O Contexto de Mercado fica "indisponível" (nunca toca o motor) |
 | **cron-job.org** (relógio externo do scan) | Plano grátis: até 60 execuções/hora por job (**conferir**) | 1 job a cada 15 min | Baixo | Watchdog do scan | O scan cai para o relógio de reserva de 6 h |
+| **Contexto V2 — requisições a provedores públicos** (OKX, Binance Spot, Alternative.me, mempool.space, DefiLlama, Fed) | Limites públicos dos provedores (OKX ~20 req/2 s por endpoint; os demais sem número oficial claro — **conferir**); teto PRÓPRIO do projeto: **1.500/mês e 49/dia**, por provedor, com disjuntor | **Nada ligado ainda (20/12/2026).** Plano medido: **36/dia = 1.116 em 31 dias** (74% do teto). Só coleta manual `context-v2.yml` (≈ 25 requisições por simulação ao vivo) | Baixo | O próprio governador (`usage.json` quando ligado) | Fonte para de ser consultada e o boletim diz "indisponível" (nunca toca o motor); 403/451 = disjuntor, **sem contorno** |
+| **Contexto V2 — crescimento do Git (`context-data`)** | Repositório do GitHub recomendado < 1–5 GB; hoje ~7 MB | Simulado: arquivo do mês 1,06 MB (1×); `.git` +7,8 MB/mês solto, +0,49 MB com `git gc` (T-2026-011); teto de 6.000 leituras/mês falha fechada | Baixo | Teto interno | Escrita recusada (código 4), nada é apagado. **Remedir depois de 30 dias reais** |
 | **Render — banda / pipeline / serviços** | 5 GB / 500 min / 25 serviços (tela) | **482 MB / 74 min / 12 serviços (tela)** | Baixo | Nenhum automático | Cobrança ou bloqueio do excedente |
 
 ## 2. Por que o Render estourou — fato, hipótese, correção
@@ -53,3 +55,17 @@ Fonte dos números: telas do próprio serviço (marcadas "tela") ou a documenta�
 - **Do usuário:** (a) listar os serviços do Render e dizer quais são Web grátis ligados; (b) olhar a data de expiração dos dois tokens do GitHub; (c) conferir o armazenamento do Neon e o uso do Realtime Database no console.
 - **Do Claude (feito neste PR):** este orçamento, a correção do item 309 e a regra no `operating-principles.md`.
 - **Não dá para automatizar com o que é grátis:** ler as horas do Render e a expiração dos tokens (não há API pública simples); por isso o roteiro mensal existe.
+
+## 6. Contexto V2 — conta antes de criar (20/12/2026, regra "conta antes de criar")
+
+Cadência × 24 h × 30 dias, contra cada limite acima. **Nada agendado novo**: a V2 desta entrega só roda por clique manual (`context-v2.yml`, simula e não grava).
+
+| Limite | Cálculo | Resultado |
+|---|---|---|
+| Neon (100 CU-h) | nenhum `DATABASE_URL` em nenhum arquivo V2 (travado por tripwire) | **0 CU-h** |
+| Render (750 h) | nenhum serviço, nenhum deploy novo (tudo em `scripts/` e `.github/workflows/`) | **0 h** |
+| Firebase / RTDB | nenhum acesso | **0** |
+| GitHub Actions | manual: ~1 min por clique. Fase F (se aprovada): reaproveita o disparo do "Scheduled scan" existente, +~1 min × 3/dia ≈ 90 min/mês | 0 hoje; ≈ 1,5 h/mês depois (repositório público: sem teto de minutos — **conferir**) |
+| Requisições a provedores | 14 + 11 + 11 = 36/dia × 31 = **1.116** (teto próprio 1.500; com SEC ligada 39/dia = 1.209; com funding liquidado +9/dia = 1.395) | dentro do teto; nenhuma combinação opcional ligada ao mesmo tempo passa de 1.500 sem negação automática |
+| Telegram | Fase F: 3 mensagens/dia ≤ 4.096 caracteres, contra ~20/min | folga enorme; hoje 0 |
+| IA paga | boletim por regras fixas | **R$ 0** |
