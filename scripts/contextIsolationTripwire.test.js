@@ -969,12 +969,20 @@ function problemasDoWorkflowV2(yml) {
   const p = [];
   if (!/permissions:\s*\n\s*contents:\s*read\s*\n/.test(codigo)) p.push('permissões: esperado só `contents: read`');
   if (/:\s*write\b/.test(codigo)) p.push('permissões: há escrita');
-  if (/^\s*(schedule|workflow_run|pull_request|pull_request_target|push|issue_comment|repository_dispatch):/m.test(codigo)) p.push('gatilho além do botão manual');
-  if (!/^on:\s*\n\s*workflow_dispatch:\s*\n/m.test(codigo)) p.push('sem disparo manual como único gatilho');
+  if (/^\s*(schedule|pull_request|pull_request_target|push|issue_comment|repository_dispatch):/m.test(codigo)) p.push('gatilho além do botão manual e do fim do scan');
+  if (!/^on:\s*\n\s*workflow_dispatch:\s*\n/m.test(codigo)) p.push('sem disparo manual como primeiro gatilho');
+  // O gatilho automático é TEMPORÁRIO (pedido do proprietário, 20/12/2026): só o fim do "Scheduled scan", só na `main`,
+  // só nas 3 horas do boletim e só nas datas da lista (a lista É o prazo de validade, no máximo 7 dias).
+  if (!/^\s*workflow_run:\s*\n\s*workflows:\s*\["Scheduled scan"\]\s*\n\s*types:\s*\[completed\]\s*\n\s*branches:\s*\[main\]\s*\n/m.test(codigo)) p.push('workflow_run fora do molde (só o fim do "Scheduled scan" na main)');
+  if ((codigo.match(/^\s*workflow_run:/gm) || []).length !== 1) p.push('mais de um workflow_run');
+  const ifBloco = (codigo.match(/^\s*if:\s*>-\n((?:\s+.*\n?)+?)\s*runs-on:/m) || [])[1] || '';
+  for (const exigido of ["github.event_name != 'workflow_run'", 'workflow_run.head_repository.full_name == github.repository', "workflow_run.event == 'workflow_dispatch'", "workflow_run.event == 'schedule'", "'T10:0'", "'T15:0'", "'T00:0'"]) if (!ifBloco.includes(exigido)) p.push(`o filtro do job perdeu: ${exigido}`);
+  const lista = [...ifBloco.matchAll(/startsWith\(github\.event\.workflow_run\.updated_at, '([^']*)'\)/g)].map((m) => m[1]);
+  if (lista.length < 1 || lista.length > 7 || lista.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d)) || (ifBloco.match(/startsWith\(/g) || []).length !== lista.length) p.push('a lista de datas do gatilho automático (o prazo de validade) falta ou passa de 7 dias');
   if (SEGREDO_DO_V2.test(codigo)) p.push('referencia segredo, variável, Telegram, banco, Firebase, flag V2 ou token');
   if (/\bsecrets\b/.test(codigo)) p.push('usa `secrets`');
   if (/\bgit\b/.test(codigo)) p.push('mexe no git');
-  for (const l of linhas.filter((x) => /\$\{\{/.test(x))) if (!/^\s*SLOT:\s*\$\{\{ inputs\.slot \}\}\s*$/.test(l)) p.push(`expressão fora do env SLOT: ${l.trim()}`);
+  for (const l of linhas.filter((x) => /\$\{\{/.test(x))) if (!/^\s*SLOT:\s*\$\{\{ inputs\.slot \|\| 'auto' \}\}\s*$/.test(l)) p.push(`expressão fora do env SLOT: ${l.trim()}`);
   for (const u of [...codigo.matchAll(/uses:\s*([^\s]+)/g)].map((m) => m[1])) if (!/^actions\/(checkout|setup-node)@/.test(u)) p.push(`ação fora da lista: ${u}`);
   const checkouts = (codigo.match(/uses:\s*actions\/checkout@/g) || []).length;
   if (checkouts < 1 || (codigo.match(/persist-credentials:\s*false/g) || []).length !== checkouts) p.push('todo checkout precisa de `persist-credentials: false`');
@@ -1100,12 +1108,21 @@ describe('tripwire: o Contexto V2 é puro, fechado e só em simulação (item 28
     const plantados = [
       real.replace('permissions:\n  contents: read', 'permissions:\n  contents: write'),
       real.replace('on:\n  workflow_dispatch:', "on:\n  schedule:\n    - cron: '0 * * * *'\n  workflow_dispatch:"),
-      real.replace('on:\n  workflow_dispatch:', 'on:\n  workflow_run:\n    workflows: ["Scheduled scan"]\n    types: [completed]\n  workflow_dispatch:'),
+      real.replace('workflows: ["Scheduled scan"]', 'workflows: ["CI"]'),
+      real.replace('    branches: [main]\n', ''),
+      real.replace("      && (startsWith(github.event.workflow_run.updated_at, '2026-12-21') || startsWith(github.event.workflow_run.updated_at, '2026-12-22'))\n", ''),
+      real.replace("startsWith(github.event.workflow_run.updated_at, '2026-12-22')", [1, 2, 3, 4, 5, 6, 7, 8].map((d) => `startsWith(github.event.workflow_run.updated_at, '2026-12-0${d}')`).join(' || ')),
+      real.replace("startsWith(github.event.workflow_run.updated_at, '2026-12-22')", "startsWith(github.event.workflow_run.updated_at, '2026-12')"),
+      real.replace('      github.event.workflow_run.head_repository.full_name == github.repository\n      && ', '      '),
+      real.replace("      && (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.event == 'schedule')\n", ''),
+      real.replace(" || contains(github.event.workflow_run.updated_at, 'T00:0')", ''),
+      real.replace("github.event_name != 'workflow_run' || (", 'true || ('),
+      real.replace('  workflow_run:\n    workflows:', '  workflow_run:\n    workflows: ["Scheduled scan"]\n    types: [completed]\n    branches: [main]\n  workflow_run:\n    workflows:'),
       real.replace('on:\n  workflow_dispatch:', 'on:\n  push:\n  workflow_dispatch:'),
-      real.replace('SLOT: ${{ inputs.slot }}', 'SLOT: ${{ inputs.slot }}\n          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}'),
-      real.replace('SLOT: ${{ inputs.slot }}', 'SLOT: ${{ inputs.slot }}\n          DATABASE_URL: ${{ secrets.DATABASE_URL }}'),
-      real.replace('SLOT: ${{ inputs.slot }}', 'SLOT: ${{ inputs.slot }}\n          CONTEXT_V2_COLLECT: on'),
-      real.replace('SLOT: ${{ inputs.slot }}', 'SLOT: ${{ inputs.slot }}\n          X: ${{ vars.QUALQUER }}'),
+      real.replace("SLOT: ${{ inputs.slot || 'auto' }}", "SLOT: ${{ inputs.slot || 'auto' }}\n          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}"),
+      real.replace("SLOT: ${{ inputs.slot || 'auto' }}", "SLOT: ${{ inputs.slot || 'auto' }}\n          DATABASE_URL: ${{ secrets.DATABASE_URL }}"),
+      real.replace("SLOT: ${{ inputs.slot || 'auto' }}", "SLOT: ${{ inputs.slot || 'auto' }}\n          CONTEXT_V2_COLLECT: on"),
+      real.replace("SLOT: ${{ inputs.slot || 'auto' }}", "SLOT: ${{ inputs.slot || 'auto' }}\n          X: ${{ vars.QUALQUER }}"),
       real.replace(CMD, 'node scripts/context-v2.mjs gravar --slot "$SLOT" --live --gravar --dir . | tee -a "$GITHUB_STEP_SUMMARY"'),
       real.replace(CMD, 'node scripts/context-v2.mjs simular --slot ${{ inputs.slot }} --live | tee -a "$GITHUB_STEP_SUMMARY"'),
       real.replace(CMD, `${CMD}\n          git push origin HEAD:refs/heads/context-data`),
