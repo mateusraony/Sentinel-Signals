@@ -909,3 +909,221 @@ describe('tripwire: o "Registrar projeção" só grava o consensus.json, sem seg
     expect(violacoes(CONSENSO, comBanco).length).toBeGreaterThan(0);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Contexto de Mercado V2 (item 285, addendum 46): os módulos novos (`scripts/contextV2*.mjs`, `scripts/context-v2.mjs`) e o workflow
+// `context-v2.yml`. Regras próprias, ALÉM das genéricas acima (que já varrem todo `scripts/context*` e todo `context-*.yml`):
+//  1. Os módulos `contextV2*` são PUROS: sem rede, sem arquivo, sem `process`, sem relógio global (o `fetch` e o relógio entram por parâmetro).
+//     Só o CLI `context-v2.mjs` toca arquivo/rede/`process`.
+//  2. Só importam módulos do próprio V2, `contextTime`/`contextMessages`, `node:crypto` e a faixa do painel (`marketContextBand.js`, só leitura).
+//  3. Só falam com a lista FECHADA de hosts públicos do inventário (nenhum host novo entra sem passar por aqui).
+//  4. Nada fora do V2 o importa: nem o motor, nem `src/`, nem o scan, nem o servidor, nem outro workflow.
+//  5. Nenhum workflow liga as flags `CONTEXT_V2_*` (todas desligadas por padrão) e nenhum chama o comando `gravar`.
+//  6. O workflow V2 é só manual, só leitura, sem segredo, sem Telegram, sem git, e a escolha do botão só chega por `env:`.
+//  7. O CLI só escreve DENTRO de `v2/`.
+const V2_CLI = 'scripts/context-v2.mjs';
+const V2_WORKFLOW = '.github/workflows/context-v2.yml';
+const HOSTS_V2 = new Set([
+  'www.okx.com', 'data-api.binance.vision', 'api.alternative.me', 'mempool.space', 'api.llama.fi', 'api.coinpaprika.com',
+  'www.federalreserve.gov', 'www.sec.gov',
+]);
+
+function modulosV2() {
+  return readdirSync(join(ROOT, 'scripts'))
+    .filter((n) => /^contextV2[A-Za-z0-9]*\.mjs$/.test(n))
+    .map((n) => `scripts/${n}`);
+}
+const semComentarios = (texto) => texto.split('\n').filter((l) => !/^\s*(\/\/|#|\*|\/\*)/.test(l)).join('\n');
+const IMPORT_PERMITIDO_V2 = /^(?:\.\/contextV2[A-Za-z0-9]*\.mjs|\.\/contextTime\.mjs|\.\/contextMessages\.mjs|\.\.\/src\/lib\/marketContextBand\.js|node:crypto)$/;
+
+/** Problemas de um módulo V2 PURO (texto já sem comentários). */
+function problemasDeModuloPuroV2(rel, texto) {
+  const c = semComentarios(texto);
+  const p = [];
+  for (const [, de] of c.matchAll(/(?:from\s*|import\s*\(\s*|require\s*\(\s*)['"]([^'"]+)['"]/g)) if (!IMPORT_PERMITIDO_V2.test(de)) p.push(`${rel}: importa fora da lista: ${de}`);
+  if (/\bprocess\s*\./.test(c)) p.push(`${rel}: usa process`);
+  if (/\b(?:readFileSync|writeFileSync|appendFileSync|rmSync|mkdirSync|readdirSync|unlinkSync|existsSync)\b|node:fs|child_process|node:(?:net|http|https|dns)\b/.test(c)) p.push(`${rel}: arquivo, processo ou rede direta`);
+  if (/(?<![A-Za-z_.])fetch\s*\(|(?<!fetchImpl\s=\s)globalThis\.fetch|XMLHttpRequest|WebSocket|\bEventSource\b/.test(c)) p.push(`${rel}: chama fetch/rede direto (tem que entrar por parâmetro)`);
+  // `Date.now` só vale como VALOR PADRÃO de um parâmetro (`now = Date.now`, `nowMs = Date.now()`), isto é, dentro de parênteses abertos na mesma linha.
+  for (const linha of c.split('\n')) {
+    for (const m of linha.matchAll(/Date\.now/g)) {
+      const antes = linha.slice(0, m.index);
+      const abertos = (antes.match(/\(/g) || []).length - (antes.match(/\)/g) || []).length;
+      if (!(abertos > 0 && /\w+\s*=\s*$/.test(antes))) p.push(`${rel}: relógio global fora de um parâmetro padrão: ${linha.trim()}`);
+    }
+  }
+  if (/new Date\(\s*\)/.test(c)) p.push(`${rel}: new Date() sem argumento (relógio global)`);
+  if (/Math\.random\s*\(/.test(c) && !/random\s*=\s*Math\.random/.test(c)) p.push(`${rel}: aleatório global fora de um parâmetro padrão`);
+  // (`TELEGRAM_LIMIT` e o nome da flag `CONTEXT_V2_TELEGRAM` são só constante e interruptor: o que vale é segredo, remetente e host)
+  if (/TELEGRAM_(?:BOT_TOKEN|CHAT_ID)|contextTelegram|adminTelegram|api\.telegram\.org|sendMessage/.test(c)) p.push(`${rel}: fala com o Telegram (o envio entra por parâmetro)`);
+  if (/\beval\s*\(|new Function\s*\(|\bFunction\s*\(/.test(c)) p.push(`${rel}: avaliação dinâmica de código`);
+  return p;
+}
+
+const SEGREDO_DO_V2 = /secrets\.|vars\.|TELEGRAM|DATABASE|FIREBASE|CONTEXT_V2_|GITHUB_TOKEN|persist-credentials:\s*true/i;
+const COMANDO_V2_PERMITIDO = 'node scripts/context-v2.mjs simular --slot "$SLOT" --live | tee -a "$GITHUB_STEP_SUMMARY"';
+
+function problemasDoWorkflowV2(yml) {
+  const codigo = yml.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  const linhas = codigo.split('\n');
+  const p = [];
+  if (!/permissions:\s*\n\s*contents:\s*read\s*\n/.test(codigo)) p.push('permissões: esperado só `contents: read`');
+  if (/:\s*write\b/.test(codigo)) p.push('permissões: há escrita');
+  if (/^\s*(schedule|workflow_run|pull_request|pull_request_target|push|issue_comment|repository_dispatch):/m.test(codigo)) p.push('gatilho além do botão manual');
+  if (!/^on:\s*\n\s*workflow_dispatch:\s*\n/m.test(codigo)) p.push('sem disparo manual como único gatilho');
+  if (SEGREDO_DO_V2.test(codigo)) p.push('referencia segredo, variável, Telegram, banco, Firebase, flag V2 ou token');
+  if (/\bsecrets\b/.test(codigo)) p.push('usa `secrets`');
+  if (/\bgit\b/.test(codigo)) p.push('mexe no git');
+  for (const l of linhas.filter((x) => /\$\{\{/.test(x))) if (!/^\s*SLOT:\s*\$\{\{ inputs\.slot \}\}\s*$/.test(l)) p.push(`expressão fora do env SLOT: ${l.trim()}`);
+  for (const u of [...codigo.matchAll(/uses:\s*([^\s]+)/g)].map((m) => m[1])) if (!/^actions\/(checkout|setup-node)@/.test(u)) p.push(`ação fora da lista: ${u}`);
+  const checkouts = (codigo.match(/uses:\s*actions\/checkout@/g) || []).length;
+  if (checkouts < 1 || (codigo.match(/persist-credentials:\s*false/g) || []).length !== checkouts) p.push('todo checkout precisa de `persist-credentials: false`');
+  const cmds = linhas.filter((l) => /node scripts\//.test(l)).map((l) => l.trim());
+  if (cmds.length !== 1 || cmds[0] !== COMANDO_V2_PERMITIDO) p.push(`o único comando permitido é a simulação: ${cmds.join(' | ')}`);
+  if (/\bgravar\b|--gravar/.test(codigo)) p.push('chama o comando que grava');
+  if (/\bnpm\b|\bcurl\b|\bwget\b/.test(codigo)) p.push('instala ou baixa algo de fora');
+  if (!/timeout-minutes:\s*\d+/.test(codigo)) p.push('sem timeout-minutes');
+  return p;
+}
+
+describe('tripwire: o Contexto V2 é puro, fechado e só em simulação (item 285, addendum 46)', () => {
+  it('não-vacuidade: achou os módulos, o CLI e o workflow', () => {
+    expect(modulosV2().length).toBeGreaterThanOrEqual(9);
+    expect(existsSync(join(ROOT, V2_CLI))).toBe(true);
+    expect(existsSync(join(ROOT, V2_WORKFLOW))).toBe(true);
+    // e o varredor genérico de cima enxerga todos eles (se o nome saísse do padrão, as regras de isolamento não valeriam)
+    const gerais = arquivosDoContexto();
+    for (const rel of [...modulosV2(), V2_CLI, V2_WORKFLOW]) expect(gerais, rel).toContain(rel);
+  });
+
+  it('os módulos contextV2*.mjs são PUROS e importam só o permitido', () => {
+    const achados = modulosV2().flatMap((rel) => problemasDeModuloPuroV2(rel, readFileSync(join(ROOT, rel), 'utf8')));
+    expect(achados).toEqual([]);
+  });
+
+  it('prova do guard dos módulos: pega cada violação plantada e não acusa o inocente', () => {
+    const limpo = "import { createHash } from 'node:crypto';\nexport const f = (x, now = Date.now) => now() + 1;\nexport const g = (n = Date.now()) => n;\n";
+    expect(problemasDeModuloPuroV2('x.mjs', limpo)).toEqual([]);
+    expect(problemasDeModuloPuroV2('x.mjs', "export const TELEGRAM_LIMIT = 4096;\nexport const f = ({ fetchImpl = globalThis.fetch } = {}) => fetchImpl;\n")).toEqual([]);
+    const plantadas = [
+      "import fs from 'node:fs';\n",
+      "import { readFileSync } from 'fs';\nreadFileSync('a');\n",
+      "import x from './contextTelegram.mjs';\n",
+      "import x from './adminEntities.js';\n",
+      "import x from '../src/lib/scanner.js';\n",
+      "import x from './contextBudget.mjs';\n",
+      "const r = await fetch('https://x');\n",
+      'const r = globalThis.fetch;\n',
+      'const k = process.env.X;\n',
+      'const t = Date.now();\n',
+      'const t = new Date();\n',
+      'const r = Math.random();\n',
+      "const u = 'TELEGRAM_BOT_TOKEN';\n",
+      "const u = 'https://api.telegram.org/bot/sendMessage';\n",
+      "import cp from 'node:child_process';\n",
+      "import h from 'node:https';\n",
+      "const x = eval('1');\n",
+      "const s = new WebSocket('wss://x');\n",
+    ];
+    plantadas.forEach((t, i) => expect(problemasDeModuloPuroV2('x.mjs', t).length, `plantada nº ${i}: ${t.trim()}`).toBeGreaterThan(0));
+    // comentário que cita o proibido não conta (o que vale é o código)
+    expect(problemasDeModuloPuroV2('x.mjs', "// usa fetch( e process.env e TELEGRAM\nexport const a = 1;\n")).toEqual([]);
+  });
+
+  it('só os hosts públicos do inventário aparecem nos módulos e no CLI', () => {
+    const hosts = new Set();
+    for (const rel of [...modulosV2(), V2_CLI]) {
+      for (const [, h] of semComentarios(readFileSync(join(ROOT, rel), 'utf8')).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) hosts.add(h.toLowerCase());
+    }
+    expect(hosts.size).toBeGreaterThanOrEqual(6); // não-vacuidade
+    expect([...hosts].filter((h) => !HOSTS_V2.has(h))).toEqual([]);
+    for (const rel of modulosV2()) expect(semComentarios(readFileSync(join(ROOT, rel), 'utf8')), rel).not.toMatch(/https?:\/\/[^'"`\s]*[?&](?:api_?key|key|token|secret|auth)=/i);
+  });
+
+  it('nada fora do V2 importa ou cita o V2: nem o motor, nem src/, nem o scan, nem o servidor', () => {
+    const CITA_V2 = /contextV2|context-v2|CONTEXT_V2_/;
+    const alvos = [];
+    const varre = (dir, ext) => {
+      for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+        const rel = `${dir}/${e.name}`;
+        if (e.isDirectory()) { if (e.name !== 'node_modules' && e.name !== 'dist') varre(rel, ext); } else if (ext.test(e.name) && !/\.test\./.test(e.name)) alvos.push(rel);
+      }
+    };
+    varre('src', /\.(js|jsx|mjs|ts|tsx)$/);
+    varre('server', /\.(js|mjs)$/);
+    varre('db', /\.(js|mjs)$/);
+    alvos.push(...MOTOR.filter((r) => existsSync(join(ROOT, r))));
+    for (const n of ['run-scan.mjs', 'build-scan.mjs', 'adminEntities.js', 'adminTelegram.js', 'adminMarketDataProvider.js', 'adminPineConfig.js']) alvos.push(`scripts/${n}`);
+    expect(alvos.length).toBeGreaterThan(100); // não-vacuidade: varreu o código de verdade
+    const achados = [...new Set(alvos)].filter((rel) => existsSync(join(ROOT, rel)) && CITA_V2.test(semComentarios(readFileSync(join(ROOT, rel), 'utf8'))));
+    expect(achados).toEqual([]);
+  });
+
+  it('os outros scripts e workflows não importam nem ligam o V2 (só o próprio V2 e os testes)', () => {
+    const CITA_V2 = /contextV2|context-v2|CONTEXT_V2_/;
+    const scripts = readdirSync(join(ROOT, 'scripts')).filter((n) => /\.(mjs|js|sh)$/.test(n) && !/\.test\./.test(n) && !/^contextV2/.test(n) && n !== 'context-v2.mjs');
+    const workflows = readdirSync(join(ROOT, '.github', 'workflows')).filter((n) => /\.ya?ml$/.test(n) && n !== 'context-v2.yml');
+    expect(scripts.length).toBeGreaterThan(30);
+    expect(workflows.length).toBeGreaterThan(20);
+    const achados = [
+      ...scripts.filter((n) => CITA_V2.test(semComentarios(readFileSync(join(ROOT, 'scripts', n), 'utf8')))).map((n) => `scripts/${n}`),
+      ...workflows.filter((n) => CITA_V2.test(semComentarios(readFileSync(join(ROOT, '.github', 'workflows', n), 'utf8')))).map((n) => `.github/workflows/${n}`),
+    ];
+    expect(achados).toEqual([]);
+  });
+
+  it('o CLI só escreve dentro de v2/ e não envia nada (sem Telegram, sem processo filho)', () => {
+    const c = semComentarios(readFileSync(join(ROOT, V2_CLI), 'utf8'));
+    expect(c).not.toMatch(/TELEGRAM|contextTelegram|child_process|execSync|spawn|api\.telegram/);
+    // 1º argumento de cada chamada (até a 1ª vírgula ou parêntese): `file` (sempre montado com `path.join(v2, …)`, conferido abaixo) ou `path.join(v2`.
+    const arg1 = (fn) => [...c.matchAll(new RegExp(`${fn}\\(\\s*([^,)]+)`, 'g'))].map((m) => m[1].trim()).sort();
+    expect(arg1('fs\\.writeFileSync')).toEqual(['file', 'file', 'path.join(v2']);
+    expect(c).toMatch(/fs\.writeFileSync\(path\.join\(v2, 'usage\.json'\)/);
+    expect(arg1('fs\\.rmSync')).toEqual(['path.join(v2']);
+    expect(c).toMatch(/fs\.rmSync\(path\.join\(v2, recordsFile\(old\)\)\)/);
+    expect(arg1('fs\\.mkdirSync')).toEqual(['v2']);
+    expect(c).toMatch(/const v2 = path\.join\(dir, V2_DIR\);/);
+    expect(c).toMatch(/const V2_DIR = 'v2';/);
+    expect(c).toMatch(/const file = path\.join\(v2, (?:recordsFile|newsFile)\(m\)\);/);
+    // `gravar` exige as 4 condições (flag, --gravar, --live, --dir)
+    expect(c).toMatch(/cmd === 'gravar' && !\(flags\.collect && args\.gravar === true && args\.live === true && dir\)/);
+  });
+
+  it('o workflow context-v2.yml segue as regras (manual, leitura, sem segredo, só simula)', () => {
+    expect(problemasDoWorkflowV2(readFileSync(join(ROOT, V2_WORKFLOW), 'utf8'))).toEqual([]);
+  });
+
+  it('prova do guard do workflow: pega cada violação plantada', () => {
+    const real = readFileSync(join(ROOT, V2_WORKFLOW), 'utf8');
+    const CMD = 'node scripts/context-v2.mjs simular --slot "$SLOT" --live | tee -a "$GITHUB_STEP_SUMMARY"';
+    expect(real).toContain(CMD);
+    const plantados = [
+      real.replace('permissions:\n  contents: read', 'permissions:\n  contents: write'),
+      real.replace('on:\n  workflow_dispatch:', "on:\n  schedule:\n    - cron: '0 * * * *'\n  workflow_dispatch:"),
+      real.replace('on:\n  workflow_dispatch:', 'on:\n  workflow_run:\n    workflows: ["Scheduled scan"]\n    types: [completed]\n  workflow_dispatch:'),
+      real.replace('on:\n  workflow_dispatch:', 'on:\n  push:\n  workflow_dispatch:'),
+      real.replace('SLOT: ${{ inputs.slot }}', 'SLOT: ${{ inputs.slot }}\n          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}'),
+      real.replace('SLOT: ${{ inputs.slot }}', 'SLOT: ${{ inputs.slot }}\n          DATABASE_URL: ${{ secrets.DATABASE_URL }}'),
+      real.replace('SLOT: ${{ inputs.slot }}', 'SLOT: ${{ inputs.slot }}\n          CONTEXT_V2_COLLECT: on'),
+      real.replace('SLOT: ${{ inputs.slot }}', 'SLOT: ${{ inputs.slot }}\n          X: ${{ vars.QUALQUER }}'),
+      real.replace(CMD, 'node scripts/context-v2.mjs gravar --slot "$SLOT" --live --gravar --dir . | tee -a "$GITHUB_STEP_SUMMARY"'),
+      real.replace(CMD, 'node scripts/context-v2.mjs simular --slot ${{ inputs.slot }} --live | tee -a "$GITHUB_STEP_SUMMARY"'),
+      real.replace(CMD, `${CMD}\n          git push origin HEAD:refs/heads/context-data`),
+      real.replace(CMD, `${CMD}\n          node scripts/outra-coisa.mjs`),
+      real.replace(CMD, `npm ci\n          ${CMD}`),
+      real.replace('persist-credentials: false', 'persist-credentials: true'),
+      real.replace('uses: actions/setup-node@v5', 'uses: alguem/acao-de-fora@v1'),
+      real.replace('    timeout-minutes: 10\n', ''),
+    ];
+    plantados.forEach((yml, i) => {
+      expect(yml, `variante plantada nº ${i} não mudou o arquivo`).not.toBe(real);
+      expect(problemasDoWorkflowV2(yml).length, `variante plantada nº ${i}`).toBeGreaterThan(0);
+    });
+  });
+
+  it('prova do guard "nada fora do V2 importa o V2": um import plantado no motor seria visto pelo regex genérico', () => {
+    for (const planta of ["import { x } from './contextV2Bulletin.mjs';", "import('../../scripts/context-v2.mjs')", "const f = require('./contextV2Store.mjs');"]) {
+      expect(IMPORTA_CONTEXTO.test(planta), planta).toBe(true);
+    }
+  });
+});
