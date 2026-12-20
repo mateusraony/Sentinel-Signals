@@ -6,8 +6,11 @@ name: Boletim de Contexto V2 — SIMULAÇÃO (Sentinel Signals)
 #
 # É também a prova das fontes novas contra a resposta REAL (a rede das sessões do Claude Code bloqueia esses
 # hosts; o servidor do GitHub os alcança): cada fonte aparece na tabela como `ok` ou com o código da falha.
-# Disparo MANUAL, de propósito: a coleta automática e o Telegram do boletim são fases futuras, dependem de
-# aprovação do proprietário e de flags próprias (desligadas por padrão).
+# Disparo: o botão manual (sempre) E, TEMPORARIAMENTE, o fim do "Scheduled scan" nas 3 horas do boletim — pedido do proprietário
+# em 20/12/2026 ("prefiro que seja automático"): 07h, 12h e 21h de Brasília = 10h, 15h e 00h UTC, só nos minutos 00 a 09 (mesmo filtro do
+# coletor de contexto, que já usa o scan como relógio) e SÓ nas datas UTC listadas abaixo (21 e 22/12/2026 = 6 rodadas de observação;
+# depois disso o gatilho automático simplesmente não começa, e nada precisa ser desligado). Continua SIMULAÇÃO: não grava, não envia,
+# `contents: read`. A coleta definitiva e o Telegram do boletim são fases futuras, dependem de aprovação e de flags próprias (desligadas).
 # Sem segredo nenhum, sem `npm ci` (só módulos nativos do Node e arquivos do repositório).
 
 on:
@@ -22,6 +25,10 @@ on:
           - '07'
           - '12'
           - '21'
+  workflow_run:
+    workflows: ["Scheduled scan"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -32,6 +39,14 @@ concurrency:
 
 jobs:
   simular:
+    # No gatilho do fim do scan só segue se: o scan é deste repositório, veio do cron-job.org ou da reserva (nunca de PR/push),
+    # terminou nos minutos 00 a 09 das 10h, 15h ou 00h UTC e a data UTC está na lista de observação (`startsWith`; o Actions não tem `substring`) (a lista É o prazo de validade).
+    if: >-
+      github.event_name != 'workflow_run' || (
+      github.event.workflow_run.head_repository.full_name == github.repository
+      && (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.event == 'schedule')
+      && (startsWith(github.event.workflow_run.updated_at, '2026-12-21') || startsWith(github.event.workflow_run.updated_at, '2026-12-22'))
+      && (contains(github.event.workflow_run.updated_at, 'T10:0') || contains(github.event.workflow_run.updated_at, 'T15:0') || contains(github.event.workflow_run.updated_at, 'T00:0')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -46,7 +61,7 @@ jobs:
       - name: Simular o boletim (nada é gravado nem enviado)
         # A escolha do botão só chega ao script por `env:` (nunca dentro do texto do comando).
         env:
-          SLOT: ${{ inputs.slot }}
+          SLOT: ${{ inputs.slot || 'auto' }}
         run: |
           set -o pipefail
           node scripts/context-v2.mjs simular --slot "$SLOT" --live | tee -a "$GITHUB_STEP_SUMMARY"

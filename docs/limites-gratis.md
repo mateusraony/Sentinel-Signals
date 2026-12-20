@@ -58,14 +58,14 @@ Fonte dos números: telas do próprio serviço (marcadas "tela") ou a documenta�
 
 ## 6. Contexto V2 — conta antes de criar (20/12/2026, regra "conta antes de criar")
 
-Cadência × 24 h × 30 dias, contra cada limite acima. **Nada agendado novo**: a V2 desta entrega só roda por clique manual (`context-v2.yml`, simula e não grava).
+Cadência × 24 h × 30 dias, contra cada limite acima. **Nenhum `schedule` novo**: a V2 roda por clique manual e, TEMPORARIAMENTE, no fim do "Scheduled scan" já existente (`workflow_run`) só em 21 e 22/12/2026 (6 rodadas, o filtro de datas expira sozinho; item 285 addendum 48). Conta: 6 × ~17–60 s ≈ ≤ 6 min de Actions no total; 6 × 11–14 = ≤ 84 requisições públicas; 0 Neon (nenhum `DATABASE_URL`; o scan que dispara já roda de qualquer jeito).
 
 | Limite | Cálculo | Resultado |
 |---|---|---|
 | Neon (100 CU-h) | nenhum `DATABASE_URL` em nenhum arquivo V2 (travado por tripwire) | **0 CU-h** |
 | Render (750 h) | nenhum serviço, nenhum deploy novo (tudo em `scripts/` e `.github/workflows/`) | **0 h** |
 | Firebase / RTDB | nenhum acesso | **0** |
-| GitHub Actions | manual: ~1 min por clique. Fase F (se aprovada): reaproveita o disparo do "Scheduled scan" existente, +~1 min × 3/dia ≈ 90 min/mês | 0 hoje; ≈ 1,5 h/mês depois (repositório público: sem teto de minutos — **conferir**) |
+| GitHub Actions | manual: ~1 min por clique; observação automática de 21–22/12: ≤ 6 min no total. Fase F (se aprovada): reaproveita o disparo do "Scheduled scan" existente, +~1 min × 3/dia ≈ 90 min/mês | 0 hoje; ≈ 1,5 h/mês depois (repositório público: sem teto de minutos — **conferir**) |
 | Requisições a provedores | 14 + 11 + 11 = 36/dia × 31 = **1.116** (teto próprio 1.500; com SEC ligada 39/dia = 1.209; com funding liquidado +9/dia = 1.395) | dentro do teto; nenhuma combinação opcional ligada ao mesmo tempo passa de 1.500 sem negação automática |
 | Telegram | Fase F: 3 mensagens/dia ≤ 4.096 caracteres, contra ~20/min | folga enorme; hoje 0 |
 | IA paga | boletim por regras fixas | **R$ 0** |
