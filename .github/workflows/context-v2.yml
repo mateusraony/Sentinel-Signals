@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       slot:
-        description: 'Qual boletim simular? (auto = o último horário já passado)'
+        description: 'Qual boletim simular? Rode dentro da janela de coleta: 07h = 07h-10h, 12h = 12h-15h, 21h = 21h-00h (Brasília). auto = o último horário já vencido'
         type: choice
         default: auto
         options:

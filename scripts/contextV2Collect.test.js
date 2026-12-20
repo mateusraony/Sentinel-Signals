@@ -150,6 +150,18 @@ describe('CLI (com diretório temporário e fetch falso)', () => {
     expect(listAll(dir)).toEqual([]);
     expect(r.f.calls.length).toBeGreaterThan(0);
   });
+  it('rodada fora da janela de coleta: o aviso diz a causa REAL (nada coletado agora entra) e as janelas certas, sem sugerir `auto` como cura', async () => {
+    const tarde = ['--agora', new Date(W.endMs + 4 * 3_600_000).toISOString()];
+    const r = await run$(['simular', '--slot', '12', '--live', '--dir', tmp(), ...tarde]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('Atenção');
+    expect(r.out).toMatch(/NADA coletado agora entra/);
+    expect(r.out).toMatch(/07h → de 07h às 10h[\s\S]*12h → de 12h às 15h[\s\S]*21h → de 21h às 00h/);
+    expect(r.out).toContain('as fontes respondem'); // a tabela segue valendo como teste das fontes
+    expect(r.out).not.toMatch(/Simule o boletim mais recente/);
+    const dentro = await run$(['simular', '--slot', '12', '--live', '--dir', tmp(), ...AG]); // 5 min depois do fim: dentro da janela
+    expect(dentro.out).not.toContain('Atenção');
+  });
   it('simular sem --live NÃO faz rede', async () => {
     const r = await run$(['simular', '--slot', '12', '--dir', tmp(), ...AG]);
     expect(r.code).toBe(0);

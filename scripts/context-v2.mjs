@@ -105,7 +105,14 @@ export function writeStore(dir, { records, news, usage, nowMs }) {
 
 function renderReport({ slot, window, bulletin, runStatus, rejected, usage, newsStats, mode, nowMs, asOfMs }) {
   const lines = [`## Contexto V2 — ${mode} — boletim ${slot} (${window.day})`, ''];
-  if (asOfMs > window.endMs + 3 * 3_600_000) lines.push('> Atenção: este boletim é de um horário que já passou há mais de 3 h. Pela regra "só o que já era conhecido", leituras coletadas agora (sentimento, on-chain, TVL) NÃO entram nele: aparecem como "sem dado". Simule o boletim mais recente (`auto`) para ver tudo.', '');
+  if (asOfMs > window.endMs + 3 * 3_600_000) {
+    lines.push(
+      '> Atenção: esta rodada foi feita mais de 3 h DEPOIS do fim da janela deste boletim. Pela regra "só o que já era conhecido" (corte = fim da janela + 3 h), NADA coletado agora entra nele: mercado, funding, posições em aberto, sentimento, on-chain e TVL aparecem como "sem dado". Isso é a regra funcionando, não uma falha das fontes.',
+      '> Para ver um boletim COM dados, rode dentro da janela de coleta do horário (Brasília): 07h → de 07h às 10h · 12h → de 12h às 15h · 21h → de 21h às 00h. A opção `auto` apenas escolhe o último horário já vencido: fora dessas janelas ela cai neste caso.',
+      '> A tabela de fontes abaixo continua valendo como teste de que as fontes respondem.',
+      '',
+    );
+  }
   lines.push('| Fonte | Estado |', '|---|---|');
   for (const [id, st] of Object.entries(runStatus)) lines.push(`| ${id} | ${st} |`);
   if (!Object.keys(runStatus).length) lines.push('| (nenhuma consulta feita) | — |');
