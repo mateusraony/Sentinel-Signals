@@ -151,8 +151,9 @@ export async function main(argv = process.argv.slice(2), env = process.env, { fe
   const stored = dir ? readStore(dir, months) : { records: [], news: [] };
   const usage = sanitizeUsage(dir ? readJson(path.join(dir, V2_DIR, 'usage.json')) : null);
   const eventsRaw = dir ? readJson(path.join(dir, 'events.json')) : null;
-  let events = [];
-  try { events = eventsRaw ? parseEvents(eventsRaw) : []; } catch { events = []; }
+  // null = agenda NÃO carregada (sem --dir, arquivo ausente ou ilegível): o boletim então diz "informação insuficiente" em vez de afirmar "nenhum evento".
+  let events = null;
+  try { events = eventsRaw ? parseEvents(eventsRaw) : null; } catch { events = null; }
 
   let collected = { records: [], news: [], runStatus: {}, rejected: {}, newsStats: null };
   const governor = createGovernor({ usage, now: () => nowMs });

@@ -11,6 +11,7 @@ name: Boletim de Contexto V2 — SIMULAÇÃO (Sentinel Signals)
 # coletor de contexto, que já usa o scan como relógio) e SÓ nas datas UTC listadas abaixo (21 e 22/12/2026 = 6 rodadas de observação;
 # depois disso o gatilho automático simplesmente não começa, e nada precisa ser desligado). Continua SIMULAÇÃO: não grava, não envia,
 # `contents: read`. A coleta definitiva e o Telegram do boletim são fases futuras, dependem de aprovação e de flags próprias (desligadas).
+# A agenda é lida da branch `context-data` (checkout só de leitura, `--dir context-data`); se ela faltar, o boletim diz "agenda indisponível".
 # Sem segredo nenhum, sem `npm ci` (só módulos nativos do Node e arquivos do repositório).
 
 on:
@@ -54,6 +55,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # A agenda real (events.json, publicada pelo coletor) vem da branch pública `context-data`, só para LEITURA: sem ela o boletim
+      # não sabe o que vem nas próximas 72 h (achado da rodada 2, 21/12/2026). Sem token gravável e sem nenhum passo que escreva nela.
+      - uses: actions/checkout@v5
+        with:
+          ref: context-data
+          path: context-data
+          persist-credentials: false
+
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -64,4 +73,4 @@ jobs:
           SLOT: ${{ inputs.slot || 'auto' }}
         run: |
           set -o pipefail
-          node scripts/context-v2.mjs simular --slot "$SLOT" --live | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/context-v2.mjs simular --slot "$SLOT" --live --dir context-data | tee -a "$GITHUB_STEP_SUMMARY"
