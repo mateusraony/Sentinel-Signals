@@ -75,7 +75,7 @@ const BROAD = /\b(crypto(?:currency|currencies| assets?)?|digital assets?|stable
 /**
  * Monta o boletim. Entradas (todas já lidas; `records` e `news` são os registros públicos dos meses que cobrem a janela e o boletim anterior):
  * @param {{ slot:'07'|'12'|'21', window:{startMs:number,endMs:number,day:string}, prevWindow?:{startMs:number,endMs:number}|null, nowMs:number,
- *   records: object[], news?: object[], events?: object[], runStatus?: Record<string,string>, coins?: string[], simulation?: boolean, compact?: boolean }} p
+ *   records: object[], news?: object[], events?: object[]|null, runStatus?: Record<string,string>, coins?: string[], simulation?: boolean, compact?: boolean }} p
  * @returns {{ text:string, hash:string, sections:string[], missing:string[], stale:string[], truncated:boolean }}
  */
 export function buildBulletin({ slot, window, prevWindow = null, nowMs, records, news = [], events = [], runStatus = {}, coins = DEFAULT_COINS, simulation = false, compact = false }) {
@@ -92,9 +92,13 @@ export function buildBulletin({ slot, window, prevWindow = null, nowMs, records,
   // As-of: notícia só vale se já tinha sido COLETADA até o corte (mesma regra das leituras numéricas); sem isso uma simulação de ontem enxergaria o que chegou hoje.
   const newsIn = [...firstSeen.values()].filter((n) => inWin(n.publishedAt) && Date.parse(n.collectedAt) <= asOfEnd).sort((a, b) => (a.relevance === b.relevance ? (a.publishedAt < b.publishedAt ? -1 : 1) : a.relevance === 'alta' ? -1 : b.relevance === 'alta' ? 1 : a.relevance === 'media' ? -1 : 1));
   // Só data firme conta como "aconteceu": evento com data a confirmar nunca vira "divulgado".
+  // events === null = a agenda NÃO foi carregada nesta execução (≠ lista vazia): nunca se afirma "nenhum evento" sem ter lido a agenda.
+  const agendaLoaded = Array.isArray(events);
+  if (!agendaLoaded) events = [];
   const eventsIn = events.filter((e) => e.status !== 'a_confirmar' && e.startMs >= window.startMs && e.startMs < window.endMs && e.startMs <= nowMs);
   const missing = [];
   const stale = [];
+  if (!agendaLoaded) missing.push('Agenda de eventos dos EUA (não carregada nesta execução)');
 
   const out = [];
   const sections = [];
@@ -130,7 +134,9 @@ export function buildBulletin({ slot, window, prevWindow = null, nowMs, records,
   }
   if (newsIn.length > shownNews.length) l1.push(`… e mais ${newsIn.length - shownNews.length} comunicado(s) oficial(is) na janela.`);
   if (!l1.length) {
-    l1.push(`${LABELS.fact}: nenhum comunicado oficial relevante nem divulgação monitorada na janela, nas fontes consultadas.`);
+    l1.push(agendaLoaded
+      ? `${LABELS.fact}: nenhum comunicado oficial relevante nem divulgação monitorada na janela, nas fontes consultadas.`
+      : `${LABELS.insufficient}: agenda de eventos indisponível nesta execução — não dá para afirmar se houve divulgação macro na janela; nenhum comunicado oficial relevante nas fontes de notícia consultadas.`);
     // Dia sem acontecimento: o resumo ainda diz o que ficou estável e o que foi consultado (pedido do proprietário).
     const stableN = comparisons.filter((c) => c.stable).length;
     l1.push(comparisons.length
@@ -215,14 +221,18 @@ export function buildBulletin({ slot, window, prevWindow = null, nowMs, records,
       ? `${LABELS.insufficient}: ${escapeHtml(EVENT_LABELS[e.kind])} previsto para ${escapeHtml(brt(e.startMs))} (Brasília), data ainda a confirmar`
       : `${LABELS.fact}: ${escapeHtml(EVENT_LABELS[e.kind])} em ${escapeHtml(brt(e.startMs))} (Brasília)`);
   }
-  if (!l5.length) l5.push(`${LABELS.insufficient}: nenhuma divulgação macro monitorada nas próximas 72 h.`);
+  if (!l5.length) l5.push(agendaLoaded
+    ? `${LABELS.insufficient}: nenhuma divulgação macro monitorada nas próximas 72 h.`
+    : `${LABELS.insufficient}: agenda de eventos indisponível nesta execução — não dá para dizer o que vem nas próximas 72 h.`);
   sec('5) Próximos acontecimentos', l5);
 
   // 6 ---------------------------------------------------------------- indisponível ou desatualizado
   const l6 = [];
   const failed = Object.entries(runStatus).filter(([, v]) => v !== 'ok');
   for (const [id, v] of failed) l6.push(`• ${escapeHtml(id)}: ${escapeHtml(v)}`);
-  for (const m of [...new Set(missing)]) l6.push(`• sem dado: ${escapeHtml(m)}`);
+  // Medo e Ganância, TVL e hashrate só são coletados no boletim das 07h (orçamento de requisições): dizer isso evita ler a ausência como falha.
+  const ONLY_07 = /^(Medo e Ganância|TVL )/;
+  for (const m of [...new Set(missing)]) l6.push(`• sem dado: ${escapeHtml(m)}${slot !== '07' && ONLY_07.test(m) ? ' — coletado só no boletim das 07h' : ''}`);
   for (const s of [...new Set(stale)]) l6.push(`• desatualizado: ${escapeHtml(s)}`);
   if (!l6.length) l6.push('• nenhuma fonte indisponível ou desatualizada nesta consulta.');
   sec('6) Dados indisponíveis ou desatualizados', l6);
@@ -242,7 +252,7 @@ export function buildBulletin({ slot, window, prevWindow = null, nowMs, records,
   let text = out.join('\n');
   let truncated = false;
   if (text.length > TELEGRAM_LIMIT) {
-    if (!compact) return buildBulletin({ slot, window, prevWindow, nowMs, records, news, events, runStatus, coins, simulation, compact: true });
+    if (!compact) return buildBulletin({ slot, window, prevWindow, nowMs, records, news, events: agendaLoaded ? events : null, runStatus, coins, simulation, compact: true });
     const cut = text.slice(0, TELEGRAM_LIMIT - 60);
     text = `${cut.slice(0, cut.lastIndexOf('\n'))}\n… (boletim abreviado)`;
     truncated = true;

@@ -222,3 +222,35 @@ describe('segurança do texto e do limite', () => {
     expect(b.text).toMatch(/PCE previsto para .* data ainda a confirmar/);
   });
 });
+
+describe('agenda não carregada ≠ agenda vazia (achado da rodada 2 de observação, 21/12/2026)', () => {
+  const PCE = { id: 'p', kind: 'PCE', status: 'oficial', startMs: NOW + 20 * H, values: {} };
+  it('events=null nunca afirma "nenhum evento" como fato confirmado (seções 1 e 5) e lista a agenda na seção 6', () => {
+    const t = base({ events: null }).text;
+    expect(t).not.toContain('nenhum comunicado oficial relevante nem divulgação monitorada');
+    expect(t).not.toContain('nenhuma divulgação macro monitorada nas próximas 72 h');
+    expect(t).toMatch(/agenda de eventos indisponível nesta execução[^\n]*janela/);
+    expect(t).toMatch(/agenda de eventos indisponível nesta execução[^\n]*72 h/);
+    expect(t).toContain('sem dado: Agenda de eventos dos EUA');
+  });
+  it('events=[] (agenda lida e vazia) continua afirmando o fato', () => {
+    const t = base({ events: [] }).text;
+    expect(t).toContain('nenhum comunicado oficial relevante nem divulgação monitorada');
+    expect(t).not.toContain('sem dado: Agenda');
+  });
+  it('com a agenda carregada o evento das próximas 72 h aparece na seção 5', () => {
+    expect(base({ events: [PCE] }).text).toMatch(/PCE[^\n]*em /);
+  });
+  it('a versão compacta (corte do Telegram) mantém a honestidade', () => {
+    const many = Array.from({ length: 60 }, (_, i) => news(`Federal Reserve issues statement number ${i} ${'x'.repeat(100)}`, W.startMs + (i % 4) * H + i * 1000));
+    const b = base({ events: null, news: many });
+    expect(b.text).not.toContain('nenhuma divulgação macro monitorada nas próximas 72 h');
+  });
+  it('seção 6 explica que Medo e Ganância/TVL só entram no boletim das 07h', () => {
+    const semFng = [...market('BTC'), ...market('ETH'), ...market('SOL')];
+    expect(base({ records: semFng }).text).toMatch(/sem dado: Medo e Ganância — coletado só no boletim das 07h/);
+    const w07 = bulletinWindow('07', DAY);
+    const b07 = buildBulletin({ slot: '07', window: w07, prevWindow: null, nowMs: w07.endMs + 60_000, records: [], news: [], events: [], runStatus: {}, simulation: true });
+    expect(b07.text).not.toContain('coletado só no boletim das 07h');
+  });
+});

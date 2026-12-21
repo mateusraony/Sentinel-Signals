@@ -961,7 +961,7 @@ function problemasDeModuloPuroV2(rel, texto) {
 }
 
 const SEGREDO_DO_V2 = /secrets\.|vars\.|TELEGRAM|DATABASE|FIREBASE|CONTEXT_V2_|GITHUB_TOKEN|persist-credentials:\s*true/i;
-const COMANDO_V2_PERMITIDO = 'node scripts/context-v2.mjs simular --slot "$SLOT" --live | tee -a "$GITHUB_STEP_SUMMARY"';
+const COMANDO_V2_PERMITIDO = 'node scripts/context-v2.mjs simular --slot "$SLOT" --live --dir context-data | tee -a "$GITHUB_STEP_SUMMARY"';
 
 function problemasDoWorkflowV2(yml) {
   const codigo = yml.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
@@ -985,7 +985,12 @@ function problemasDoWorkflowV2(yml) {
   for (const l of linhas.filter((x) => /\$\{\{/.test(x))) if (!/^\s*SLOT:\s*\$\{\{ inputs\.slot \|\| 'auto' \}\}\s*$/.test(l)) p.push(`expressão fora do env SLOT: ${l.trim()}`);
   for (const u of [...codigo.matchAll(/uses:\s*([^\s]+)/g)].map((m) => m[1])) if (!/^actions\/(checkout|setup-node)@/.test(u)) p.push(`ação fora da lista: ${u}`);
   const checkouts = (codigo.match(/uses:\s*actions\/checkout@/g) || []).length;
-  if (checkouts < 1 || (codigo.match(/persist-credentials:\s*false/g) || []).length !== checkouts) p.push('todo checkout precisa de `persist-credentials: false`');
+  if (checkouts !== 2 || (codigo.match(/persist-credentials:\s*false/g) || []).length !== checkouts) p.push('exatamente 2 checkouts (main e a agenda), todos com `persist-credentials: false`');
+  // O 2º checkout lê a agenda publicada: só a branch `context-data`, só no diretório `context-data`; nenhuma outra ref nem pasta.
+  const refs = [...codigo.matchAll(/^\s*ref:\s*(.*?)\s*$/gm)].map((m) => m[1]);
+  const paths = [...codigo.matchAll(/^\s*path:\s*(.*?)\s*$/gm)].map((m) => m[1]);
+  if (refs.length !== 1 || refs[0] !== 'context-data') p.push(`ref do checkout fora de \`context-data\`: ${refs.join(' | ')}`);
+  if (paths.length !== 1 || paths[0] !== 'context-data') p.push(`path do checkout fora de \`context-data\`: ${paths.join(' | ')}`);
   const cmds = linhas.filter((l) => /node scripts\//.test(l)).map((l) => l.trim());
   if (cmds.length !== 1 || cmds[0] !== COMANDO_V2_PERMITIDO) p.push(`o único comando permitido é a simulação: ${cmds.join(' | ')}`);
   if (/\bgravar\b|--gravar/.test(codigo)) p.push('chama o comando que grava');
@@ -1103,7 +1108,7 @@ describe('tripwire: o Contexto V2 é puro, fechado e só em simulação (item 28
 
   it('prova do guard do workflow: pega cada violação plantada', () => {
     const real = readFileSync(join(ROOT, V2_WORKFLOW), 'utf8');
-    const CMD = 'node scripts/context-v2.mjs simular --slot "$SLOT" --live | tee -a "$GITHUB_STEP_SUMMARY"';
+    const CMD = 'node scripts/context-v2.mjs simular --slot "$SLOT" --live --dir context-data | tee -a "$GITHUB_STEP_SUMMARY"';
     expect(real).toContain(CMD);
     const plantados = [
       real.replace('permissions:\n  contents: read', 'permissions:\n  contents: write'),
@@ -1131,6 +1136,15 @@ describe('tripwire: o Contexto V2 é puro, fechado e só em simulação (item 28
       real.replace('persist-credentials: false', 'persist-credentials: true'),
       real.replace('uses: actions/setup-node@v5', 'uses: alguem/acao-de-fora@v1'),
       real.replace('    timeout-minutes: 10\n', ''),
+      // agenda: o 2º checkout só pode ser a `context-data`, de leitura, e só uma vez
+      real.replace('ref: context-data', 'ref: main'),
+      real.replace('ref: context-data', 'ref: ${{ inputs.slot }}'),
+      real.replace('          path: context-data\n', ''),
+      real.replace('path: context-data', 'path: .'),
+      real.replace('          ref: context-data\n          path: context-data\n          persist-credentials: false\n', '          ref: context-data\n          path: context-data\n'),
+      real.replace('      - uses: actions/checkout@v5\n        with:\n          ref: context-data\n          path: context-data\n          persist-credentials: false\n\n', ''),
+      real.replace('--live --dir context-data', '--live --dir .'),
+      real.replace(' --live --dir context-data', ' --live'),
     ];
     plantados.forEach((yml, i) => {
       expect(yml, `variante plantada nº ${i} não mudou o arquivo`).not.toBe(real);
