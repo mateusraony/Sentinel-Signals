@@ -1,20 +1,5 @@
 [
   {
-    "id": "NFP-2026-11-06",
-    "kind": "NFP",
-    "reference": "2026-10",
-    "startsAtUtc": "2026-11-06T13:30:00.000Z",
-    "status": "oficial",
-    "firstSeenAt": "2026-10-31T16:19:52.086Z",
-    "lastChangedAt": "2026-10-31T16:19:52.086Z",
-    "values": {
-      "previous": "+29 mil",
-      "actual": "+165 mil",
-      "revised": "+60 mil",
-      "source": "BLS"
-    }
-  },
-  {
     "id": "CPI-2026-11-10",
     "kind": "CPI",
     "reference": "2026-10",
