@@ -101,7 +101,11 @@
     "lastChangedAt": "2026-10-31T16:19:52.086Z",
     "values": {
       "previous": "+3,8% a/a",
+      "actual": "+0,1% m/m · +3,8% a/a",
+      "revised": "+0,3% m/m · +3,9% a/a",
       "core_previous": "+3,3% a/a",
+      "core_actual": "+0,2% m/m · +3,4% a/a",
+      "core_revised": "+0,3% m/m · +3,3% a/a",
       "source": "BEA"
     }
   },
