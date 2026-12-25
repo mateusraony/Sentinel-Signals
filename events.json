@@ -1,21 +1,5 @@
 [
   {
-    "id": "CPI-2026-11-10",
-    "kind": "CPI",
-    "reference": "2026-10",
-    "startsAtUtc": "2026-11-10T13:30:00.000Z",
-    "status": "oficial",
-    "firstSeenAt": "2026-10-31T16:19:52.086Z",
-    "lastChangedAt": "2026-10-31T16:19:52.086Z",
-    "values": {
-      "previous": "+0,6% m/m · +3,7% a/a",
-      "actual": "+0,4% m/m",
-      "gap": "paralisacao_2025",
-      "alt": "+4,1% de 2025-11 a 2026-10",
-      "source": "BLS"
-    }
-  },
-  {
     "id": "PPI-2026-11-13",
     "kind": "PPI",
     "reference": "2026-10",
